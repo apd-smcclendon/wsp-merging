@@ -21,4 +21,24 @@ Does an agent with weight-reading and component-ablation tools beat a strong mer
 
 - `docs/design.md`: harness spec, baselines, evaluation protocol
 - `docs/compute.md`: compute, disk and cost estimates
+- `docs/candidates.md`: donor pairs; chosen pair is Qwen3-0.6B + Code-Expert + Thinking-SFT
+- `src/wma/`: `store.py` (lazy safetensors access), `scoring.py` (log-likelihood evals), `tasks.py` (gsm8k, mbpp, arc_easy), `merge_ops.py` (avg, task arithmetic, TIES, DARE, SLERP), `runtime.py` (`Workspace`, `Kernel`)
+- `scripts/verify_donors.py`: structural check from safetensors headers (no weight download)
+- `scripts/eval_donors.py`: score parent and donors on their skills
+- `tests/`: harness tests on tiny random Qwen3 models (no network)
 - `models/`, `runs/`: gitignored (weights and logs)
+
+## Setup (Windows, Python 3.10, CPU)
+
+    py -3.10 -m venv .venv
+    .venv\Scripts\pip install torch --index-url https://download.pytorch.org/whl/cpu
+    .venv\Scripts\pip install -r requirements.txt
+    .venv\Scripts\python -m pytest
+    .venv\Scripts\python scripts\eval_donors.py --n 100
+
+## Harness notes
+
+- The `Workspace` keeps one float32 model resident and swaps tensors in place (the parent's `lm_head` is untied so donors with their own `lm_head` are representable).
+- Agent-facing tools live in the `Kernel` namespace; `eval_model` and `final_test` (held-out test split) are harness-only.
+- `forward` costs 1 pass; `ablate` costs `len(components) + 1`. Every read, write and pass is logged for access-pattern analysis.
+- The kernel does not enforce a time limit or the "no gradient training / no reimplementing the forward pass" rules yet.

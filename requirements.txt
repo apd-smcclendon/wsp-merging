@@ -1,0 +1,8 @@
+# Python 3.10+. Install torch (CPU) first:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+transformers>=4.51
+safetensors
+datasets
+numpy
+huggingface_hub
+pytest<9  # pytest 9.2.0 crashes at startup (NodeId bug)
