@@ -1,0 +1,17 @@
+# model weights and run artifacts
+models/
+runs/
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.gguf
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.env
+
+# secrets
+*.key
