@@ -30,3 +30,17 @@ Avoid: `reaperdoesntknow/Symbiotic-Beta` (declares a 0.5B base but its safetenso
 1. Architecture/shape match with the parent (`python scripts/verify_donors.py`).
 2. Each donor beats the parent on its own skill, using log-likelihood evals on a small dev set. If a donor does not, there is nothing to merge.
 3. Licenses (all Apache-2.0 per metadata, re-check cards).
+
+## First donor eval (2026-11-30, dev split, n=40 per task, log-likelihood)
+
+| model | gsm8k NLL (lower better) | mbpp NLL | arc_easy acc |
+|---|---|---|---|
+| parent Qwen3-0.6B | 1.258 | 1.255 | 0.525 |
+| Code-Expert | 1.085 | 1.126 | 0.525 |
+| Thinking-SFT (math) | 1.117 | 1.217 | 0.425 |
+
+Both donors beat the parent on their own skill by NLL. Caveats:
+- The skills are not cleanly separated by this metric: Code-Expert has lower NLL on gsm8k (1.085) than the math donor (1.117). Both donors may just fit raw-text prompting better than the chat-tuned parent.
+- n=40 is small. The math donor's arc_easy drop (0.525 to 0.425) is 4 items, within noise.
+- NLL on reference solutions is a proxy. Need a skill-specific metric (e.g. final-answer accuracy on a subset) and larger n before treating this as complementary donors.
+- Cost: about 40-70 s per 40-item eval on CPU, so n=200 is about 5 min per eval.
