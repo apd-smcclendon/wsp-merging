@@ -206,6 +206,12 @@ class Workspace:
         self._set_weights(lambda _n: (model_id,))
         return self._evaluate(task, split, n)
 
+    def eval_gsm8k_accuracy(self, model_id, n=50, split="dev", max_new_tokens=256, batch_size=8, prefix=""):
+        """Greedy-generation final-answer accuracy on GSM8K items. Harness-only, not charged."""
+        self._set_weights(lambda _n: (model_id,))
+        items = self._task("gsm8k", split).items[:n]
+        return scoring.gsm8k_accuracy(self.model, self.tok, items, max_new_tokens, batch_size, prefix)
+
     def final_test(self, task, n=None):
         """Score the final merge on the held-out test split. Not charged; not for the agent."""
         self._set_weights(self._key_merged)

@@ -1,5 +1,6 @@
 """Log-likelihood scoring (no generation): NLL of reference text and multiple-choice accuracy."""
 import math
+import re
 from dataclasses import dataclass, field
 
 import torch
@@ -81,6 +82,64 @@ def evaluate(model, tok, task, n=None, batch_size=4, max_len=384):
             correct += int(pred == gold)
         return {"acc": correct / max(len(items), 1), "n": len(items)}
     raise ValueError(f"unknown task kind {task.kind!r}")
+
+
+_NUM = re.compile(r"-?\d[\d,]*(?:\.\d+)?")
+
+
+def _to_number(s):
+    try:
+        return float(s.replace(",", "").rstrip("."))
+    except ValueError:
+        return None
+
+
+def extract_gold(completion):
+    """GSM8K gold answer: the number after '####'."""
+    m = re.search(r"####\s*(" + _NUM.pattern + ")", completion)
+    return _to_number(m.group(1)) if m else None
+
+
+def extract_pred(text):
+    """Predicted answer: number after '####' if present, else the last number. Stops at a new 'Question:'."""
+    text = text.split("\nQuestion:")[0]
+    m = re.search(r"####\s*(" + _NUM.pattern + ")", text)
+    if m:
+        return _to_number(m.group(1))
+    nums = _NUM.findall(text)
+    return _to_number(nums[-1]) if nums else None
+
+
+def gsm8k_accuracy(model, tok, items, max_new_tokens=256, batch_size=8, prefix=""):
+    """Greedy-generate for GSM8K items [(prompt, completion)] and compare the final number.
+
+    `prefix` (e.g. few-shot examples ending in '#### N') is prepended to every prompt.
+    Generation stops at the next '\\nQuestion:' or at max_new_tokens; a chain of thought cut
+    off by the cap counts as wrong. Returns {'acc', 'n', 'no_answer', 'samples'}.
+    """
+    tok.padding_side = "left"
+    pad = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
+    order = sorted(range(len(items)), key=lambda i: len(items[i][0]))
+    correct = no_answer = 0
+    samples = []
+    for s in range(0, len(order), batch_size):
+        idx = order[s : s + batch_size]
+        enc = tok([prefix + items[i][0] for i in idx], return_tensors="pt", padding=True)
+        with torch.inference_mode():
+            gen = model.generate(
+                **enc, max_new_tokens=max_new_tokens, do_sample=False, pad_token_id=pad,
+                stop_strings=["\nQuestion:"], tokenizer=tok,
+            )
+        texts = tok.batch_decode(gen[:, enc["input_ids"].shape[1] :], skip_special_tokens=True)
+        for i, text in zip(idx, texts):
+            gold, pred = extract_gold(items[i][1]), extract_pred(text)
+            if pred is None:
+                no_answer += 1
+            elif gold is not None and abs(pred - gold) < 1e-6:
+                correct += 1
+            if len(samples) < 4:
+                samples.append({"gold": gold, "pred": pred, "text": text[:400]})
+    return {"acc": correct / max(len(items), 1), "n": len(items), "no_answer": no_answer, "samples": samples}
 
 
 def primary(task, metrics):

@@ -24,6 +24,21 @@ def _split(rows, split, n_dev, n_test):
     return [rows[i] for i in sel]
 
 
+def gsm8k_fewshot_prefix(k=4):
+    """First k GSM8K train examples as 'Question/Answer' shots ending in '#### N' (calc tags stripped).
+
+    The train split is disjoint from the dev/test items, which come from the test split.
+    """
+    from datasets import load_dataset
+
+    rows = load_dataset("openai/gsm8k", "main", split="train")
+    shots = []
+    for r in list(rows)[:k]:
+        sol = re.sub(r"<<.*?>>", "", r["answer"])
+        shots.append(f"Question: {r['question']}\nAnswer: {sol}\n\n")
+    return "".join(shots)
+
+
 def load_task(name, split="dev", n_dev=DEFAULT_DEV, n_test=DEFAULT_TEST):
     from datasets import load_dataset  # imported lazily so tests need no network
 
