@@ -24,6 +24,42 @@ def _split(rows, split, n_dev, n_test):
     return [rows[i] for i in sel]
 
 
+FINEWEB2 = {  # task suffix -> FineWeb-2 config
+    "swe": "swe_Latn", "dan": "dan_Latn", "nob": "nob_Latn", "isl": "isl_Latn", "fao": "fao_Latn",
+}
+LANG_PROMPT_CHARS, LANG_COMPLETION_CHARS = 120, 600
+
+
+def split_document(text, prompt_chars=LANG_PROMPT_CHARS, completion_chars=LANG_COMPLETION_CHARS):
+    """Cut a document into (prompt, completion) at whitespace; None if it is too short."""
+    text = " ".join(text.split())
+    if len(text) < prompt_chars + completion_chars // 2:
+        return None
+    cut = text.find(" ", prompt_chars)
+    if cut == -1:
+        return None
+    prompt = text[:cut]
+    rest = text[cut:]
+    if len(rest) > completion_chars:
+        end = rest.rfind(" ", 0, completion_chars)
+        rest = rest[: end if end > 0 else completion_chars]
+    return prompt, rest
+
+
+def _fineweb2_rows(config, n_needed):
+    """First n_needed usable documents from the held-out FineWeb-2 test split of one language."""
+    from datasets import load_dataset
+
+    rows = []
+    for ex in load_dataset("HuggingFaceFW/fineweb-2", config, split="test", streaming=True):
+        pair = split_document(ex["text"])
+        if pair:
+            rows.append(pair)
+        if len(rows) >= n_needed:
+            break
+    return rows
+
+
 def gsm8k_fewshot_prefix(k=4):
     """First k GSM8K train examples as 'Question/Answer' shots ending in '#### N' (calc tags stripped).
 
@@ -71,4 +107,7 @@ def load_task(name, split="dev", n_dev=DEFAULT_DEV, n_test=DEFAULT_TEST):
                 )
             )
         return Task("arc_easy", "mc", items)
+    if name.startswith("fineweb2_") and name[len("fineweb2_"):] in FINEWEB2:
+        rows = _fineweb2_rows(FINEWEB2[name[len("fineweb2_"):]], n_dev + n_test)
+        return Task(name, "nll", _split(rows, split, n_dev, n_test))
     raise ValueError(f"unknown task {name!r}")

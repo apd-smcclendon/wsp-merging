@@ -44,3 +44,19 @@ Both donors beat the parent on their own skill by NLL. Caveats:
 - n=40 is small. The math donor's arc_easy drop (0.525 to 0.425) is 4 items, within noise.
 - NLL on reference solutions is a proxy. Need a skill-specific metric (e.g. final-answer accuracy on a subset) and larger n before treating this as complementary donors.
 - Cost: about 40-70 s per 40-item eval on CPU, so n=200 is about 5 min per eval.
+
+## Validation settings (multiple examples)
+
+The method is validated across several named settings (`src/wma/settings.py`), not one pair. List them with `python scripts/eval_donors.py --list`.
+
+| Setting | Parent | Donors | Role |
+|---|---|---|---|
+| `qwen3-code-thinking` | Qwen3-0.6B | Code-Expert, Distilled-30B-A3B-Thinking-SFT (math) | overlapping skills; first eval run (in progress) |
+| `qwen3-code-math` | Qwen3-0.6B | Code-Expert, Math-Expert (same author and SFT recipe) | overlapping skills, cleaner siblings |
+| `smollm2-code-math-sv` | SmolLM2-360M-Instruct | SmolLCoder-360M-Instruct (code), lewtun/SmolLM2-360M-OpenMathReasoning (math), jekunz/...-fineweb-swedish (language CPT) | disjoint skills: a language donor next to code and math |
+
+Structural check (headers only, 2026-12-01): all three settings share architecture, tensor names and shapes with their parent. Only dtypes differ (F16/F32 donors vs a BF16 parent), which the store converts to float32.
+
+Language task: `fineweb2_swe` scores NLL on held-out text from the FineWeb-2 `swe_Latn` test split (confirmed to exist, as do dan/nob/isl). Each document is cut into a 120-character prompt and a 600-character continuation. The Swedish donor's README says "work in progress, about 15% of Swedish FineWeb-2 seen, no evals reported", so treat it as unproven. 360M-parameter models are weak at math, so the SmolLM2 setting skips GSM8K generation accuracy and scores math by NLL only.
+
+Why several settings: an agent that only beats baselines on one hand-picked pair proves little. Overlapping skills (math and code are both quantitative) and disjoint skills (language) stress different failure modes, such as interference between donors.
