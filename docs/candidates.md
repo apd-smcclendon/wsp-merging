@@ -109,3 +109,20 @@ Reading: separation is clean (each donor gains about 8 points on its group), but
 | ceiling | | | | 0.807 | | 1 |
 
 Reading: tuned standard merges close about a quarter of the gap; differences among the top three are within seed noise. The scripted ablation-guided control is weaker than task arithmetic in this first version (keep top half of channel groups per layer; may be too crude). Headroom is about 6 points of accuracy.
+
+## First agent runs, toy setting (2026-12-02)
+
+`scripts/run_agent_toy.py`, model `gpt-6-astra`, prompt adapted from the blog's Experiment 8 (`src/wma/agent_prompt.py`), budget 48 passes, one run per seed (seed 0 was a 3-turn smoke run that completed its plan). Held-out test accuracy, mean of animals and vehicles:
+
+| seed | base | task arithmetic | SLERP | agent | ceiling |
+|---|---|---|---|---|---|
+| 0 | 0.716 | 0.742 | 0.742 | 0.739 | 0.806 |
+| 1 | 0.719 | 0.741 | 0.739 | 0.744 | 0.803 |
+| 2 | 0.731 | 0.747 | 0.747 | 0.746 | 0.809 |
+| 3 | 0.723 | 0.750 | 0.744 | 0.744 | 0.811 |
+| 4 | 0.724 | 0.748 | 0.749 | 0.749 | 0.808 |
+| mean | 0.723 | 0.746 | 0.744 | 0.744 | 0.807 |
+
+Gap closed: agent 0.26, task arithmetic 0.27, SLERP 0.25. Agent minus task arithmetic per seed: -0.003, +0.003, -0.001, -0.006, +0.001. Cost about 35-50k tokens per run, 7-9 turns, all 48 passes used.
+
+Reading: the agent matches tuned task arithmetic and does not beat it. Its transcripts show sensible behaviour (compare deltas, ablate channel groups, conclude skills are distributed, test classifier-row variants, adopt a candidate only for a gain of at least one point, usually submit the plain average). No evidence yet that agentic merging beats coefficient search on this toy; the toy's skills are not localized, which is the case where per-component decisions have least to offer.
