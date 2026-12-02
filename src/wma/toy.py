@@ -34,7 +34,33 @@ TOY_SETTINGS = {
         # task -> (classes whose test images are used, logit classes to restrict to or None)
         "tasks": {"animals": (ANIMALS, None), "vehicles": (VEHICLES, None), "dogcat": ([3, 5], [3, 5])},
     },
+    # Same parent, tasks and donor classes, but each donor may only change a random 40% of the
+    # channels of blocks 1 and 2 (block 0 is frozen; the classifier is fully trainable). Each
+    # donor's change is therefore exactly sparse and localized, with different, partly
+    # overlapping supports. A probe of whether a method exploits localization when it exists.
+    "toy-localized": {
+        "donors": {"animals": ANIMALS, "vehicles": VEHICLES},
+        "skills": {"animals": "animals", "vehicles": "vehicles"},
+        "tasks": {"animals": (ANIMALS, None), "vehicles": (VEHICLES, None), "dogcat": ([3, 5], [3, 5])},
+        "trainable_frac": 0.4,
+        "donor_epochs": 5,
+    },
 }
+
+
+def channel_masks(model, frac, seed):
+    """{param name: 0/1 mask}: blocks 1 and 2 may change only a random `frac` of their output
+    channels (conv weight and bias, norm weight and bias); block 0 is frozen; fc is trainable."""
+    rng = np.random.RandomState(seed)
+    masks = {}
+    for name, p in model.named_parameters():
+        masks[name] = torch.ones_like(p) if name.startswith("fc.") else torch.zeros_like(p)
+    for i in (1, 2):
+        width = model.blocks[i].conv.out_channels
+        idx = torch.from_numpy(rng.choice(width, int(round(frac * width)), replace=False))
+        for suffix in ("conv.weight", "conv.bias", "norm.weight", "norm.bias"):
+            masks[f"blocks.{i}.{suffix}"][idx] = 1.0
+    return masks
 
 
 # ---- data ---------------------------------------------------------------------------------
@@ -89,9 +115,12 @@ class ToyCNN(nn.Module):
 
 
 # ---- training -----------------------------------------------------------------------------
-def train(model, x, y, epochs, lr, batch_size=128, seed=0, flip=True):
+def train(model, x, y, epochs, lr, batch_size=128, seed=0, flip=True, masks=None):
+    """masks: optional {param name: 0/1 tensor}; masked-out entries get no update at all
+    (gradients zeroed and no weight decay), so their change from the start is exactly zero."""
     g = torch.Generator().manual_seed(seed)
-    opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
+    opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.0 if masks else 1e-4)
+    params = dict(model.named_parameters())
     steps = epochs * ((len(x) + batch_size - 1) // batch_size)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=lr, total_steps=steps)
     model.train()
@@ -106,6 +135,9 @@ def train(model, x, y, epochs, lr, batch_size=128, seed=0, flip=True):
             loss = F.cross_entropy(model(xb), yb)
             opt.zero_grad()
             loss.backward()
+            if masks:
+                for n, p in params.items():
+                    p.grad.mul_(masks[n])
             opt.step()
             sched.step()
     model.eval()
@@ -124,20 +156,29 @@ def _subset(x_u8, y, classes, per_class=None, seed=0):
 
 
 def build_toy(root, setting="toy-animals-vehicles", seed=0, data=None, parent_per_class=1000,
-              parent_epochs=10, donor_epochs=3, log=print):
-    """Train parent + donors, write each as <root>/<id>/model.safetensors. Returns root."""
+              parent_epochs=10, donor_epochs=3, log=print, parent_state=None):
+    """Train parent + donors, write each as <root>/<id>/model.safetensors. Returns root.
+
+    parent_state: reuse this parent state dict instead of training one (settings that differ only
+    in how the donors are trained can share parents)."""
     st = TOY_SETTINGS[setting]
     data = data or load_cifar10()
+    donor_epochs = st.get("donor_epochs", donor_epochs)
     torch.manual_seed(seed)
     parent = ToyCNN()
-    x, y = _subset(data["train_x"], data["train_y"], range(10), parent_per_class, seed)
-    train(parent, x, y, parent_epochs, 3e-3, seed=seed)
+    if parent_state is not None:
+        parent.load_state_dict(parent_state)
+        parent.eval()
+    else:
+        x, y = _subset(data["train_x"], data["train_y"], range(10), parent_per_class, seed)
+        train(parent, x, y, parent_epochs, 3e-3, seed=seed)
     models = {"base": parent}
-    for name, classes in st["donors"].items():
+    for k, (name, classes) in enumerate(st["donors"].items()):
         d = ToyCNN()
         d.load_state_dict(parent.state_dict())
         xd, yd = _subset(data["train_x"], data["train_y"], classes, None, seed)
-        train(d, xd, yd, donor_epochs, 1e-3, seed=seed + 1)
+        masks = channel_masks(d, st["trainable_frac"], 1000 * (seed + 1) + k) if st.get("trainable_frac") else None
+        train(d, xd, yd, donor_epochs, 1e-3, seed=seed + 1, masks=masks)
         models[name] = d
     for mid, m in models.items():
         os.makedirs(os.path.join(root, mid), exist_ok=True)

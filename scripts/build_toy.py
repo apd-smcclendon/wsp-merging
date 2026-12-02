@@ -23,6 +23,7 @@ def main():
     ap.add_argument("--parent-per-class", type=int, default=1000)
     ap.add_argument("--parent-epochs", type=int, default=10)
     ap.add_argument("--donor-epochs", type=int, default=3)
+    ap.add_argument("--reuse-parent", default=None, help="setting whose seed<k>/base parent to reuse")
     args = ap.parse_args()
 
     st = TOY_SETTINGS[args.setting]
@@ -32,8 +33,13 @@ def main():
     for seed in args.seeds:
         root = os.path.join("models", args.setting, f"seed{seed}")
         t0 = time.time()
+        parent_state = None
+        if args.reuse_parent:  # share the parent of an already built setting (same seed)
+            from safetensors.torch import load_file
+
+            parent_state = load_file(os.path.join("models", args.reuse_parent, f"seed{seed}", "base", "model.safetensors"))
         build_toy(root, args.setting, seed, data, args.parent_per_class, args.parent_epochs, args.donor_epochs,
-                  log=lambda m: None)
+                  log=lambda m: None, parent_state=parent_state)
         ws = load_toy_workspace(root, args.setting, data)
         res = {m: {t: ws.eval_model(m, t, "dev")["acc"] for t in tasks} for m in ["base", *st["donors"]]}
         allres[seed] = res

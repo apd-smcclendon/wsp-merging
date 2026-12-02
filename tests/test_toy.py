@@ -128,3 +128,27 @@ def test_baselines_respect_budget_and_use_dev_only(toy):
     ws = load_toy_workspace(root, SETTING, data, forward_budget=40)
     r = baselines.scripted_transplant(ws, donors, st["skills"], tasks)
     assert r["budget_used"] <= 40 and r["tried"] >= 1
+
+
+def test_localized_donors_change_only_their_channels(tmp_path):
+    from safetensors.torch import load_file
+
+    from wma.toy import channel_masks
+
+    root = str(tmp_path)
+    data = fake_data()
+    build_toy(root, "toy-localized", seed=0, data=data, parent_per_class=20, parent_epochs=2, donor_epochs=1, log=lambda m: None)
+    base = load_file(f"{root}/base/model.safetensors")
+    deltas = {d: {n: load_file(f"{root}/{d}/model.safetensors")[n] - base[n] for n in base} for d in ("animals", "vehicles")}
+    for d, dl in deltas.items():
+        assert dl["blocks.0.conv.weight"].abs().max() == 0 and dl["blocks.0.norm.bias"].abs().max() == 0  # frozen
+        assert dl["fc.weight"].abs().max() > 0
+        for i in (1, 2):
+            changed = (dl[f"blocks.{i}.conv.weight"].flatten(1).abs().sum(1) > 0).sum().item()
+            width = dl[f"blocks.{i}.conv.weight"].shape[0]
+            assert changed <= round(0.4 * width)  # only the donor's 40% of channels moved
+            assert changed > 0
+    # the two donors use different channel subsets
+    m0 = channel_masks(ToyCNN(), 0.4, 1000)["blocks.2.conv.weight"][:, 0, 0, 0]
+    m1 = channel_masks(ToyCNN(), 0.4, 1001)["blocks.2.conv.weight"][:, 0, 0, 0]
+    assert not torch.equal(m0, m1) and m0.sum() == round(0.4 * 128)
