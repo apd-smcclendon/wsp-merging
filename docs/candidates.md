@@ -126,3 +126,25 @@ Reading: tuned standard merges close about a quarter of the gap; differences amo
 Gap closed: agent 0.26, task arithmetic 0.27, SLERP 0.25. Agent minus task arithmetic per seed: -0.003, +0.003, -0.001, -0.006, +0.001. Cost about 35-50k tokens per run, 7-9 turns, all 48 passes used.
 
 Reading: the agent matches tuned task arithmetic and does not beat it. Its transcripts show sensible behaviour (compare deltas, ablate channel groups, conclude skills are distributed, test classifier-row variants, adopt a candidate only for a gain of at least one point, usually submit the plain average). No evidence yet that agentic merging beats coefficient search on this toy; the toy's skills are not localized, which is the case where per-component decisions have least to offer.
+
+## Localized toy (`toy-localized`), baselines vs agent, 5 seeds (2026-12-02)
+
+Donors may change only a random 40% of the channels of blocks 1 and 2 (block 0 frozen, classifier trainable), so each donor's change is exactly sparse; donor quality matches the original toy (about +7-8 points on own group). Budget 48, held-out test, mean skill accuracy:
+
+| method | mean | sd | gap closed |
+|---|---|---|---|
+| base | 0.723 | | 0 |
+| task arithmetic | 0.745 | 0.003 | 0.28 |
+| SLERP | 0.744 | 0.003 | 0.26 |
+| task arithmetic (per-donor) | 0.743 | 0.003 | 0.25 |
+| TIES | 0.741 | 0.003 | 0.23 |
+| scripted transplant | 0.739 | 0.002 | 0.20 |
+| DARE | 0.737 | 0.003 | 0.18 |
+| **agent (gpt-6-astra, from scratch)** | **0.747** | 0.004 | **0.31** |
+| oracle ceiling | 0.803 | | 1 |
+
+Agent minus task arithmetic per seed: -0.002, +0.002, +0.009, +0.002, 0.000 (mean +0.002, not significant). Agent beats every other baseline on 4-5 of 5 seeds by 0.3-1.4 points. Cost 54-84k tokens, 9-11 turns per run.
+
+The agent noticed the localization in all 5 seeds (block 0 unchanged, sparse, nearly disjoint channel updates, low sign-conflict) and used it, yet gained almost nothing over a tuned task arithmetic. Interpretation: sparse disjoint deltas already sum well, so localization is not the bottleneck; the remaining loss looks like classifier calibration between the two groups. A single joint-trained model (seed 0, all classes, full data) reaches animals 0.720 / vehicles 0.832 (mean 0.776), so true headroom for a merge is about 3 points, not the 6 implied by the oracle ceiling.
+
+Refinement from TIES/SLERP starts (original toy, 5 seeds): agent +0.000 over start, scripted local search +0.001.

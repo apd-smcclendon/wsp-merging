@@ -51,7 +51,7 @@ def main():
     print(f"tokens: prompt={res['usage']['prompt']:,} completion={res['usage']['completion']:,}")
     print("agent test acc: " + " ".join(f"{t}={a:.3f}" for t, a in res["test"].items()) + f"  mean skill={agent_mean:.3f}")
 
-    files = sorted(glob.glob("runs/baselines_*.json"))
+    files = sorted(glob.glob(f"runs/baselines_{args.setting}_*.json"))
     if files:
         b = json.load(open(files[-1]))["results"].get(str(args.seed))
         if b:
