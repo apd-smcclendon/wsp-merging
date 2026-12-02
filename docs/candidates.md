@@ -92,3 +92,20 @@ Seed 0, dev accuracy (10-way logits; dogcat restricts to cat/dog):
 | TIES density 0.2 | 0.626 | 0.803 | 0.712 |
 
 Reading: separation is clean (each donor gains about 8 points on its group), but forgetting of the other group is extreme (about 2%, because the donor never predicts the other group's labels). Naive merges keep both skills but recover only a small part of the donor gains (about +2 and +1 points against +8), so there is headroom for a smarter merge. One seed only; the plan is several seeds.
+
+## Toy baselines, 5 seeds, budget 48 forward passes (2026-12-02)
+
+`scripts/run_baselines_toy.py`; held-out test accuracy, mean over seeds 0-4. Search objective is mean dev accuracy on the animals and vehicles tasks (two passes per candidate). Gap closed = (method - base) / (ceiling - base) on mean skill accuracy, where the ceiling lets each donor answer only its own group (a single merged model may not reach it).
+
+| method | animals | vehicles | dogcat | mean skill | sd over seeds | gap closed |
+|---|---|---|---|---|---|---|
+| base | 0.661 | 0.785 | 0.755 | 0.723 | 0.005 | 0 |
+| task arithmetic (shared scale) | 0.693 | 0.798 | 0.778 | 0.746 | 0.004 | 0.27 |
+| SLERP | 0.678 | 0.810 | 0.772 | 0.744 | 0.003 | 0.25 |
+| task arithmetic (per-donor scales) | 0.689 | 0.798 | 0.773 | 0.743 | 0.004 | 0.24 |
+| DARE + task arithmetic | 0.681 | 0.795 | 0.771 | 0.738 | 0.004 | 0.18 |
+| TIES | 0.665 | 0.804 | 0.766 | 0.734 | 0.007 | 0.14 |
+| scripted transplant (no LLM, first version) | 0.679 | 0.783 | 0.768 | 0.731 | 0.005 | 0.10 |
+| ceiling | | | | 0.807 | | 1 |
+
+Reading: tuned standard merges close about a quarter of the gap; differences among the top three are within seed noise. The scripted ablation-guided control is weaker than task arithmetic in this first version (keep top half of channel groups per layer; may be too crude). Headroom is about 6 points of accuracy.
