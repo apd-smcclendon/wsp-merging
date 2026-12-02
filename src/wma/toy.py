@@ -7,7 +7,7 @@ forgetting), and runs in minutes on a CPU, which lets us use many seeds.
 
 ToyWorkspace reuses the Workspace machinery (weight store, merge tensors, budget, access log)
 and replaces only scoring and ablation. Components for ablate: 'L{i}' (whole block output) or
-'L{i}.ch{c}' (one output channel of block i).
+'L{i}.ch{c}' (one output channel of block i) or 'L{i}.ch{a}-{b}' (inclusive channel range).
 """
 import json
 import os
@@ -199,22 +199,23 @@ class ToyWorkspace(Workspace):
         return m
 
     def _hooks_for(self, component):
-        m = re.fullmatch(r"L(\d+)(?:\.ch(\d+))?", component)
+        m = re.fullmatch(r"L(\d+)(?:\.ch(\d+)(?:-(\d+))?)?", component)
         if not m:
-            raise ValueError(f"bad component {component!r}; use L<i> or L<i>.ch<c>")
-        i, c = int(m.group(1)), m.group(2)
+            raise ValueError(f"bad component {component!r}; use L<i>, L<i>.ch<c> or L<i>.ch<a>-<b>")
+        i = int(m.group(1))
         blocks = self.model.blocks
         if i >= len(blocks):
             raise ValueError(f"block {i} out of range (model has {len(blocks)})")
-        if c is None:
+        if m.group(2) is None:
             return [blocks[i].register_forward_hook(lambda mod, a, out: torch.zeros_like(out))]
-        c = int(c)
-        if c >= blocks[i].conv.out_channels:
-            raise ValueError(f"channel {c} out of range for block {i}")
+        lo = int(m.group(2))
+        hi = int(m.group(3)) if m.group(3) is not None else lo  # inclusive range of output channels
+        if not lo <= hi < blocks[i].conv.out_channels:
+            raise ValueError(f"channels {lo}-{hi} out of range for block {i}")
 
         def zero_ch(mod, a, out):
             out = out.clone()
-            out[:, c] = 0
+            out[:, lo : hi + 1] = 0
             return out
 
         return [blocks[i].register_forward_hook(zero_ch)]

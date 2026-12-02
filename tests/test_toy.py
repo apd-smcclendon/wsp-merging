@@ -101,3 +101,30 @@ def test_kernel_runs_a_merge(toy):
         "print(sorted(r), len(merged()))"
     )
     assert "acc" in out and "Traceback" not in out
+
+
+def test_channel_range_ablation(toy):
+    root, data = toy
+    ws = load_toy_workspace(root, SETTING, data, forward_budget=20)
+    out = ws.ablate("base", ["L0.ch0-7", "L2.ch120-127"], "animals")
+    assert set(out) == {"reference", "L0.ch0-7", "L2.ch120-127"}
+    for bad in ["L0.ch8-3", "L0.ch0-99"]:
+        with pytest.raises(ValueError):
+            ws.ablate("base", [bad], "animals")
+
+
+def test_baselines_respect_budget_and_use_dev_only(toy):
+    from wma import baselines
+
+    root, data = toy
+    st = TOY_SETTINGS[SETTING]
+    donors = list(st["donors"])
+    tasks = [st["skills"][d] for d in donors]
+    for name, fn in baselines.METHODS.items():
+        ws = load_toy_workspace(root, SETTING, data, forward_budget=12)
+        r = fn(ws, donors, tasks)
+        assert r["budget_used"] <= 12 and r["tried"] == 6, name
+        assert set(r["test"]) == set(tasks) and 0.0 <= r["test_mean"] <= 1.0
+    ws = load_toy_workspace(root, SETTING, data, forward_budget=40)
+    r = baselines.scripted_transplant(ws, donors, st["skills"], tasks)
+    assert r["budget_used"] <= 40 and r["tried"] >= 1
