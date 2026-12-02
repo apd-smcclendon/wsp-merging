@@ -1,0 +1,103 @@
+import numpy as np
+import pytest
+import torch
+
+from wma.runtime import BudgetExceeded, Kernel
+from wma.toy import TOY_SETTINGS, ToyCNN, build_toy, load_toy_workspace, make_task_loader, toy_accuracy
+
+SETTING = "toy-animals-vehicles"
+
+
+def fake_data(n_per_class=30, seed=0):
+    """Random images with a class-dependent colour offset, so a CNN can learn something quickly."""
+    rng = np.random.RandomState(seed)
+
+    def split(n):
+        y = np.repeat(np.arange(10), n)
+        x = rng.randint(0, 256, size=(len(y), 32, 32, 3)).astype(np.float32)
+        x[..., 0] = np.clip(x[..., 0] * 0.3 + y[:, None, None] * 25, 0, 255)
+        return x.astype(np.uint8), y.astype(np.int64)
+
+    tx, ty = split(n_per_class)
+    ex, ey = split(n_per_class)
+    return {"train_x": tx, "train_y": ty, "test_x": ex, "test_y": ey}
+
+
+@pytest.fixture(scope="module")
+def toy(tmp_path_factory):
+    root = str(tmp_path_factory.mktemp("toy"))
+    data = fake_data()
+    build_toy(root, SETTING, seed=0, data=data, parent_per_class=20, parent_epochs=2, donor_epochs=1, log=lambda m: None)
+    return root, data
+
+
+def test_model_is_only_parameters():
+    # merging acts on named parameters, so there must be no buffers (e.g. batch-norm statistics)
+    assert not list(ToyCNN().buffers())
+
+
+def test_dev_test_disjoint_and_restriction():
+    data = fake_data()
+    loader = make_task_loader(SETTING, data)
+    dev, test = loader("animals", "dev"), loader("animals", "test")
+    assert len(dev.y) + len(test.y) == 6 * 30
+    assert set(dev.y.tolist()) <= set(TOY_SETTINGS[SETTING]["tasks"]["animals"][0])
+    pair = loader("dogcat", "dev")
+    assert set(pair.y.tolist()) <= {3, 5} and pair.restrict == [3, 5]
+    # restricted scoring never predicts outside the pair
+
+    class Const(torch.nn.Module):
+        def forward(self, x):
+            out = torch.zeros(len(x), 10)
+            out[:, 0] = 5.0  # class 0 has the largest logit but is outside the pair
+            out[:, 3] = 1.0
+            return out
+
+    acc = toy_accuracy(Const(), pair)["acc"]
+    assert acc == pytest.approx((pair.y == 3).float().mean().item())
+
+
+def test_workspace_merge_semantics_and_budget(toy):
+    root, data = toy
+    ws = load_toy_workspace(root, SETTING, data, forward_budget=6)
+    names = ws.names()
+    assert "blocks.0.conv.weight" in names and "fc.bias" in names
+    base = ws.eval_model("base", "animals")
+    # empty merge == base
+    assert ws.forward("animals")["acc"] == pytest.approx(base["acc"])
+    # full merge == donor
+    for n in names:
+        ws.save_merge(n, ws.load("animals", n))
+    assert ws.forward("animals")["acc"] == pytest.approx(ws.eval_model("animals", "animals")["acc"])
+    assert ws.budget()["used"] == 2
+    with pytest.raises(BudgetExceeded):
+        ws.ablate("base", [f"L0.ch{c}" for c in range(6)], "animals")  # costs 7 > 4 remaining
+
+
+def test_ablation_components(toy):
+    root, data = toy
+    ws = load_toy_workspace(root, SETTING, data, forward_budget=20)
+    out = ws.ablate("base", ["L0", "L1.ch3"], "vehicles")
+    assert set(out) == {"reference", "L0", "L1.ch3"}
+    assert out["L0"]["drop"] == pytest.approx(out["reference"]["score"] - out["L0"]["score"])
+    assert ws.budget()["used"] == 3
+    assert ws.model.blocks[0]._forward_hooks == {}  # hooks cleaned up
+    for bad in ["L9", "L0.ch999", "mlp"]:
+        before = ws.budget()["used"]
+        with pytest.raises(ValueError):
+            ws.ablate("base", [bad], "vehicles")
+        assert ws.budget()["used"] == before
+
+
+def test_kernel_runs_a_merge(toy):
+    root, data = toy
+    ws = load_toy_workspace(root, SETTING, data, forward_budget=10)
+    k = Kernel(ws)
+    out = k.run(
+        "for n in names():\n"
+        "    d = [delta(m, n) for m in ('animals', 'vehicles')]\n"
+        "    save_merge(n, load('base', n) + 0.5 * (d[0] + d[1]))\n"
+        "r = forward('animals')\n"
+        "print(sorted(r), len(merged()))"
+    )
+    assert "acc" in out and "Traceback" not in out

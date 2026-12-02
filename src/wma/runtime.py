@@ -44,8 +44,10 @@ class Workspace:
         self._ver = 0
         self._tasks = {}
         self._log_events = []
-        cfg = model.config
-        self._head_dim = getattr(cfg, "head_dim", None) or cfg.hidden_size // cfg.num_attention_heads
+        cfg = getattr(model, "config", None)  # absent for non-transformer models (see toy.py)
+        self._head_dim = (
+            getattr(cfg, "head_dim", None) or cfg.hidden_size // cfg.num_attention_heads if cfg is not None else None
+        )
 
     # ---- logging -----------------------------------------------------------------
     def _log(self, event, **kw):

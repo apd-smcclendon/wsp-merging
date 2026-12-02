@@ -75,3 +75,20 @@ NLL gain over parent (positive = better; * = donor's own skill). Qwen3-0.6B pare
 Few-shot GSM8K generation accuracy (n=48, SE about 7 points), qwen3-code-thinking only: parent 0.396, code 0.312, thinking-SFT 0.375.
 
 Reading: the code skill separates cleanly (MBPP gain is much larger for the code donor). The math skill does not: the code donor gains more on GSM8K NLL than either math donor, and the thinking-SFT donor shows no accuracy gain over the parent. Most of the GSM8K NLL gain looks like a generic raw-prompt-format effect. ARC-Easy differences are within noise at n=200. Math/code on post-trained Qwen3 is therefore a weak test of complementary skills; the SmolLM2 setting (disjoint language skill) and a toy classifier setting are the cleaner tests.
+
+## Toy setting: CIFAR-10 CNN (2026-12-02)
+
+`src/wma/toy.py`, `scripts/build_toy.py`. A 115k-parameter CNN (GroupNorm, no buffers) is trained on all 10 classes with 1000 images per class as the parent. Two donors are fine-tuned from it on the full data for one class group each (animals: 6 classes; vehicles: 4 classes). `ToyWorkspace` reuses the LLM harness (store, merge tensors, budget, log, Kernel) with accuracy scoring and `L{i}` / `L{i}.ch{c}` ablation. Dev/test are disjoint seeded slices of the CIFAR test set. Build takes about 8 minutes per seed on this laptop while another job runs.
+
+Seed 0, dev accuracy (10-way logits; dogcat restricts to cat/dog):
+
+| model | animals | vehicles | dogcat |
+|---|---|---|---|
+| parent | 0.656 | 0.805 | 0.712 |
+| animals donor | 0.736 | 0.020 | 0.750 |
+| vehicles donor | 0.026 | 0.882 | 0.723 |
+| task arithmetic s=0.5 | 0.675 | 0.818 | 0.742 |
+| task arithmetic s=0.7 | 0.683 | 0.810 | 0.752 |
+| TIES density 0.2 | 0.626 | 0.803 | 0.712 |
+
+Reading: separation is clean (each donor gains about 8 points on its group), but forgetting of the other group is extreme (about 2%, because the donor never predicts the other group's labels). Naive merges keep both skills but recover only a small part of the donor gains (about +2 and +1 points against +8), so there is headroom for a smarter merge. One seed only; the plan is several seeds.
