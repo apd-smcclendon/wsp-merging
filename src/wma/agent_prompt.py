@@ -13,10 +13,10 @@ TASK. You are given the weights of three small convolutional image classifiers f
  - "vehicles": fine-tuned from base on the four vehicle classes (0, 1, 8, 9). It is better than base on vehicles and has forgotten the animals.
 Your job is to produce ONE set of weights, with the same tensor names and shapes, built from these three models by EDITING WEIGHTS DIRECTLY, that is accurate on animals AND vehicles at once. Find out where each skill lives in the network and combine the models with changes you can justify with evidence.
 
-HOW IT WILL BE MEASURED. After you finish, your merged model is scored on held-out test images that you never see. The tasks are "animals" (test images of the six animal classes, predicting among all 10 logits), "vehicles" (test images of the four vehicle classes, all 10 logits) and "dogcat" (dog and cat images only, choosing between the cat and dog logits). The final score is the mean of the animals and vehicles test accuracies; higher is better. Your merge is compared with tuned standard merges (task arithmetic, TIES, DARE, SLERP, each with a coefficient search) that had the same forward-pass budget. To beat them you need evidence-driven choices, not just a better scale.
+HOW IT WILL BE MEASURED. After you finish, your merged model is scored on held-out test images that you never see. The tasks are "animals" (test images of the six animal classes, predicting among all 10 logits), "vehicles" (test images of the four vehicle classes, all 10 logits) and "dogcat" (dog and cat images only, choosing between the cat and dog logits). The final score is the mean of the animals and vehicles test accuracies; higher is better. {comparison}
 
 WHAT COUNTS. Standard merge operations are available as tools (the `ops` module), and you may use them, but the point is to decide what to keep, average or transplant, per tensor, per layer or per channel, from evidence about what each part of each model does. Using ablations to find where a skill lives, and then acting on it, is the intended route. Untouched tensors fall back to the BASE weights, not to a donor, so tensors you do not save are base.
-
+{candidates_section}
 WHAT YOU HAVE.
 1. A persistent Python kernel (no internet, no GPU): variables survive between your code blocks, like a notebook. Available: numpy as np, torch (gradients are disabled), and `ops` with avg(tensors, weights), task_arithmetic(base, deltas, scales), trim_topk(delta, density), ties(deltas, density), dare(delta, p, seed) and slerp(a, b, t), all on single float32 tensors. Defined in advance:
    names()                        all tensor names
@@ -46,12 +46,42 @@ HOW THE SESSION RUNS. To run code, reply with exactly one block that starts with
 """
 
 
-def build_prompt(ws, max_runs, max_turns):
+FROM_SCRATCH_COMPARISON = (
+    "Your merge is compared with tuned standard merges (task arithmetic, TIES, DARE, SLERP, each with a "
+    "coefficient search) that had the same forward-pass budget. To beat them you need evidence-driven "
+    "choices, not just a better scale."
+)
+
+REFINE_COMPARISON = (
+    "Your merge is compared with the starting candidates described below and with a scripted local search "
+    "(a coordinate search over one scale per layer group, no model involved) that had the same refinement "
+    "budget as you. To add value you need to improve on the starting candidates by more than such a search does."
+)
+
+CANDIDATES_SECTION = """
+STARTING POINTS. Standard merges have already been computed for you and tuned with a coefficient search on the dev splits; that search was not charged to your budget. The kernel variable `candidates` maps each method name to a dict with "dev" ({{task: dev accuracy}}), "dev_mean", "config" (the coefficients it chose) and "tensors" ({{tensor name: float32 tensor}}). Methods and dev scores:
+{table}
+The candidate with the best dev mean, "{best}", is already installed as your merge (saved with save_merge), so if you save nothing more it is your submission. Your job is to IMPROVE on these merges, using the base and donor weights, the candidates, and your own measurements. A candidate was selected for its dev score, so that score is slightly optimistic: a gain of under about one point on dev is within noise, and it is better to keep a candidate than to submit a change you cannot justify. You have {budget} fresh forward passes for refinement. Use candidates by copying their tensors into save_merge, mixing them, or editing them.
+"""
+
+
+def build_prompt(ws, max_runs, max_turns, candidates=None, best=None):
+    """candidates: the view from refine.candidates_view (None = from-scratch mode)."""
     n_params = sum(p.numel() for p in ws.model.parameters())
+    section, comparison = "", FROM_SCRATCH_COMPARISON
+    if candidates:
+        table = "\n".join(
+            f" - {m}: dev mean {c['dev_mean']:.3f} (" + ", ".join(f"{t} {a:.3f}" for t, a in c["dev"].items()) + f"), config {c['config']}"
+            for m, c in candidates.items()
+        )
+        section = CANDIDATES_SECTION.format(table=table, best=best, budget=ws.forward_budget)
+        comparison = REFINE_COMPARISON
     return TOY_PROMPT.format(
         budget=ws.forward_budget,
         n_params=n_params,
         n_tensors=len(ws.model.state_dict()),
         max_runs=max_runs,
         max_turns=max_turns,
+        comparison=comparison,
+        candidates_section=section,
     )

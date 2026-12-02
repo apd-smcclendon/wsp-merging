@@ -60,10 +60,20 @@ def show_last_expression(code):
     return code
 
 
-def run_agent(ws, llm, task_names, max_turns=40, max_runs=100, out_dir=None, log=print):
-    """Run one session. Returns a result dict (final held-out test accuracy of the saved merge)."""
+def run_agent(ws, llm, task_names, max_turns=40, max_runs=100, out_dir=None, log=print,
+              candidates=None, init_best=None):
+    """Run one session. Returns a result dict (final held-out test accuracy of the saved merge).
+
+    Refinement mode: candidates is refine.candidates_view(...) (dev scores and tensors, no test
+    scores). It is exposed to the kernel as `candidates`, and the candidate named init_best is
+    installed as the starting merge before the session (not charged).
+    """
     kernel = Kernel(ws)
-    system = build_prompt(ws, max_runs, max_turns)
+    if candidates:
+        kernel.ns["candidates"] = candidates
+        for n, t in candidates[init_best]["tensors"].items():
+            ws.save_merge(n, t)
+    system = build_prompt(ws, max_runs, max_turns, candidates, init_best)
     messages = [{"role": "system", "content": system}, {"role": "user", "content": "Begin."}]
     transcript, runs, usage_total, ended = [], 0, {"prompt": 0, "completion": 0}, "max_turns"
 

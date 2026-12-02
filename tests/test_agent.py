@@ -79,3 +79,37 @@ def test_agent_stops_at_max_turns(toy):
     llm = Scripted(["```python\nbudget()\n```"] * 3)
     res = run_agent(ws, llm, ["animals"], max_turns=3, log=lambda m: None)
     assert res["ended"] == "max_turns" and res["runs"] == 3
+
+
+def test_refine_candidates_scripted_and_agent(toy, tmp_path):
+    from wma import refine
+
+    root, data = toy
+    st = TOY_SETTINGS[SETTING]
+    donors = list(st["donors"])
+    skills = [st["skills"][d] for d in donors]
+    make_ws = lambda b: load_toy_workspace(root, SETTING, data, forward_budget=b)  # noqa: E731
+    cands = refine.make_candidates(make_ws, donors, skills, ["ties", "slerp"], 12)
+    assert set(cands) == {"ties", "slerp"} and all("tensors" in c and "test_mean" in c for c in cands.values())
+    best = refine.best_by_dev(cands)
+    assert cands[best]["dev"] == max(c["dev"] for c in cands.values())
+
+    # the agent's view carries dev scores and tensors but no test information
+    view = refine.candidates_view(cands)
+    assert set(view[best]) == {"dev", "dev_mean", "config", "tensors"}
+    prompt = build_prompt(make_ws(10), 100, 20, view, best)
+    assert "STARTING POINTS" in prompt and best in prompt and "test_mean" not in prompt
+
+    # scripted refinement respects its budget and never reports worse dev than the start
+    w = make_ws(10)
+    r = refine.scripted_refine(w, cands[best]["tensors"], cands[best]["dev"], skills)
+    assert w.budget()["used"] <= 10 and r["tried"] <= 5 and r["dev"] >= cands[best]["dev"]
+
+    # agent session starts with the best candidate installed and sees `candidates` in the kernel
+    ws = make_ws(10)
+    llm = Scripted(["```python\nprint(sorted(candidates), len(merged()))\n```", "Keeping the start."])
+    res = run_agent(ws, llm, ["animals", "vehicles"], max_turns=5, log=lambda m: None, candidates=view, init_best=best)
+    assert res["ended"] == "agent_finished" and res["merged_tensors"] == len(ws.names()) and res["budget"]["used"] == 0
+    assert "['slerp', 'ties'] 14" in llm.seen[1][-1]
+    # submitting the installed start unchanged gives exactly the start's held-out score
+    assert sum(res["test"][t] for t in skills) / 2 == pytest.approx(cands[best]["test_mean"])

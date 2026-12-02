@@ -38,63 +38,65 @@ def _score(ws, tensors, tasks):
     """Save a candidate merge (name -> tensor), score it on each task's dev split; returns the mean."""
     for n, t in tensors.items():
         ws.save_merge(n, t)
-    return float(np.mean([ws.forward(t)["score"] for t in tasks]))
+    per_task = {t: float(ws.forward(t)["score"]) for t in tasks}
+    return float(np.mean(list(per_task.values()))), per_task
 
 
 def _search(ws, donors, tasks, configs, build):
     """Evaluate spread-out configs within the remaining budget. build(cfg) -> {name: tensor}."""
     n_cand = ws.budget()["remaining"] // len(tasks)
-    best = (-1.0, None, None)
+    best = (-1.0, None, None, None)
     tried = 0
     for cfg in _spread(configs, n_cand):
         try:
             tensors = build(cfg)
-            score = _score(ws, tensors, tasks)
+            score, per_task = _score(ws, tensors, tasks)
         except BudgetExceeded:
             break
         tried += 1
         if score > best[0]:
-            best = (score, cfg, tensors)
-    return {"dev": best[0], "config": best[1], "tensors": best[2], "tried": tried}
+            best = (score, cfg, tensors, per_task)
+    return {"dev": best[0], "config": best[1], "tensors": best[2], "dev_tasks": best[3], "tried": tried}
 
 
-def _finish(ws, res, tasks):
+def _finish(ws, res, tasks, keep=False):
     """Re-apply the best candidate and score it on the held-out test split."""
     for n, t in res["tensors"].items():
         ws.save_merge(n, t)
     res["test"] = {t: ws.final_test(t)["score"] for t in tasks}
     res["test_mean"] = float(np.mean([res["test"][t] for t in tasks]))
     res["budget_used"] = ws.budget()["used"]
-    del res["tensors"]
+    if not keep:
+        del res["tensors"]
     return res
 
 
 # ---- coefficient-search baselines ---------------------------------------------------------
-def task_arithmetic_search(ws, donors, tasks):
+def task_arithmetic_search(ws, donors, tasks, keep=False):
     names, base, _, delta = _tensors(ws, donors)
     configs = [float(s) for s in np.linspace(0.2, 1.5, 24)]
     build = lambda s: {n: ops.task_arithmetic(base[n], [delta[d][n] for d in donors], s) for n in names}  # noqa: E731
-    return _finish(ws, _search(ws, donors, tasks, configs, build), tasks)
+    return _finish(ws, _search(ws, donors, tasks, configs, build), tasks, keep)
 
 
-def task_arithmetic_2d_search(ws, donors, tasks):
+def task_arithmetic_2d_search(ws, donors, tasks, keep=False):
     names, base, _, delta = _tensors(ws, donors)
     grid = [0.2, 0.5, 0.8, 1.1, 1.4]
     configs = list(itertools.product(grid, repeat=len(donors)))
     build = lambda sc: {n: ops.task_arithmetic(base[n], [delta[d][n] for d in donors], list(sc)) for n in names}  # noqa: E731
-    return _finish(ws, _search(ws, donors, tasks, configs, build), tasks)
+    return _finish(ws, _search(ws, donors, tasks, configs, build), tasks, keep)
 
 
-def ties_search(ws, donors, tasks):
+def ties_search(ws, donors, tasks, keep=False):
     names, base, _, delta = _tensors(ws, donors)
     configs = list(itertools.product([0.2, 0.4, 0.6, 0.8], [0.6, 0.9, 1.2, 1.5, 1.8, 2.1]))  # (density, lambda)
     build = lambda c: {  # noqa: E731
         n: base[n] + c[1] * ops.ties([delta[d][n] for d in donors], density=c[0]) for n in names
     }
-    return _finish(ws, _search(ws, donors, tasks, configs, build), tasks)
+    return _finish(ws, _search(ws, donors, tasks, configs, build), tasks, keep)
 
 
-def dare_search(ws, donors, tasks):
+def dare_search(ws, donors, tasks, keep=False):
     names, base, _, delta = _tensors(ws, donors)
     configs = list(itertools.product([0.5, 0.8, 0.9], [0.3, 0.5, 0.7, 0.9, 1.1, 1.3, 1.5, 1.7]))  # (p, scale)
     build = lambda c: {  # noqa: E731
@@ -103,16 +105,16 @@ def dare_search(ws, donors, tasks):
         )
         for n in names
     }
-    return _finish(ws, _search(ws, donors, tasks, configs, build), tasks)
+    return _finish(ws, _search(ws, donors, tasks, configs, build), tasks, keep)
 
 
-def slerp_search(ws, donors, tasks):
+def slerp_search(ws, donors, tasks, keep=False):
     if len(donors) != 2:
         raise ValueError("slerp needs exactly two donors")
     names, _, full, _ = _tensors(ws, donors)
     configs = [float(t) for t in np.linspace(0.05, 0.95, 19)]
     build = lambda t: {n: ops.slerp(full[donors[0]][n], full[donors[1]][n], t) for n in names}  # noqa: E731
-    return _finish(ws, _search(ws, donors, tasks, configs, build), tasks)
+    return _finish(ws, _search(ws, donors, tasks, configs, build), tasks, keep)
 
 
 # ---- scripted localize-then-transplant (no LLM) ---------------------------------------------
@@ -122,7 +124,7 @@ def _row_mask(tensor, lo, hi):
     return m
 
 
-def scripted_transplant(ws, donors, skills, tasks, groups_per_layer=4, keep_frac=0.5):
+def scripted_transplant(ws, donors, skills, tasks, groups_per_layer=4, keep_frac=0.5, keep_tensors=False):
     """Control for the agent: ablate each donor's channel groups on its own skill task, keep the
     donor delta only in the highest-drop groups (plus the whole classifier layer), then search a
     shared scale with whatever budget remains. Toy-specific: knows the ToyCNN parameter names.
@@ -162,7 +164,7 @@ def scripted_transplant(ws, donors, skills, tasks, groups_per_layer=4, keep_frac
 
     configs = [float(s) for s in np.linspace(0.3, 1.5, 24)]
     build = lambda s: {n: ops.task_arithmetic(base[n], [masked[d][n] for d in donors], s) for n in names}  # noqa: E731
-    return _finish(ws, _search(ws, donors, tasks, configs, build), tasks)
+    return _finish(ws, _search(ws, donors, tasks, configs, build), tasks, keep_tensors)
 
 
 METHODS = {
