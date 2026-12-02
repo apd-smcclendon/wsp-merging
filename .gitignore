@@ -17,3 +17,4 @@ __pycache__/
 *.key
 data/
 *.log
+*api*key*.txt
