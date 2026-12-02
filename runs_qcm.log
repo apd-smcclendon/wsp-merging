@@ -1,38 +1,0 @@
-Fetching 7 files:   0%|          | 0/7 [00:00<?, ?it/s]Fetching 7 files: 100%|##########| 7/7 [00:00<?, ?it/s]
-Fetching 9 files:   0%|          | 0/9 [00:00<?, ?it/s]Fetching 9 files: 100%|##########| 9/9 [00:00<?, ?it/s]
-Fetching 9 files:   0%|          | 0/9 [00:00<?, ?it/s]C:\Users\aaron\Documents\github\weight-merge-agent\.venv\lib\site-packages\huggingface_hub\file_download.py:150: UserWarning: `huggingface_hub` cache-system uses symlinks by default to efficiently store duplicated files but your machine does not support them in C:\Users\aaron\.cache\huggingface\hub. Caching files will still work but in a degraded version that might require more space on your disk. This warning can be disabled by setting the `HF_HUB_DISABLE_SYMLINKS_WARNING` environment variable. For more details, see https://huggingface.co/docs/huggingface_hub/how-to-cache#limitations.
-To support symlinks on Windows, you either need to activate Developer Mode or to run Python as an administrator. In order to activate developer mode, see this article: https://docs.microsoft.com/en-us/windows/apps/get-started/enable-your-device-for-development
-  warnings.warn(message)
-Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
-C:\Users\aaron\Documents\github\weight-merge-agent\.venv\lib\site-packages\huggingface_hub\file_download.py:150: UserWarning: `huggingface_hub` cache-system uses symlinks by default to efficiently store duplicated files but your machine does not support them in C:\Users\aaron\.cache\huggingface\hub\models--suayptalha--Qwen3-0.6B-Math-Expert. Caching files will still work but in a degraded version that might require more space on your disk. This warning can be disabled by setting the `HF_HUB_DISABLE_SYMLINKS_WARNING` environment variable. For more details, see https://huggingface.co/docs/huggingface_hub/how-to-cache#limitations.
-To support symlinks on Windows, you either need to activate Developer Mode or to run Python as an administrator. In order to activate developer mode, see this article: https://docs.microsoft.com/en-us/windows/apps/get-started/enable-your-device-for-development
-  warnings.warn(message)
-Fetching 9 files:  11%|#1        | 1/9 [00:00<00:01,  6.61it/s]Fetching 9 files:  67%|######6   | 6/9 [00:00<00:00, 24.50it/s]Fetching 9 files:  89%|########8 | 8/9 [00:19<00:00, 24.50it/s]Fetching 9 files: 100%|##########| 9/9 [01:29<00:00, 12.77s/it]Fetching 9 files: 100%|##########| 9/9 [01:29<00:00,  9.93s/it]
-[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
-Loading weights:   0%|          | 0/311 [00:00<?, ?it/s]Loading weights:   7%|6         | 21/311 [00:00<00:01, 167.16it/s]Loading weights:  14%|#3        | 42/311 [00:00<00:01, 177.74it/s]Loading weights:  20%|#9        | 61/311 [00:00<00:01, 168.94it/s]Loading weights:  26%|##6       | 82/311 [00:00<00:01, 173.04it/s]Loading weights:  32%|###2      | 100/311 [00:00<00:01, 171.46it/s]Loading weights:  38%|###7      | 118/311 [00:00<00:01, 167.67it/s]Loading weights:  43%|####3     | 135/311 [00:00<00:01, 146.72it/s]Loading weights:  49%|####8     | 151/311 [00:01<00:01, 129.09it/s]Loading weights:  53%|#####3    | 165/311 [00:01<00:01, 131.37it/s]Loading weights:  58%|#####7    | 179/311 [00:01<00:01, 128.51it/s]Loading weights:  62%|######2   | 193/311 [00:01<00:00, 130.63it/s]Loading weights:  67%|######6   | 207/311 [00:01<00:00, 121.17it/s]Loading weights:  71%|#######1  | 221/311 [00:01<00:00, 125.80it/s]Loading weights:  77%|#######6  | 239/311 [00:01<00:00, 134.01it/s]Loading weights:  84%|########3 | 261/311 [00:01<00:00, 149.91it/s]Loading weights:  90%|######### | 280/311 [00:01<00:00, 160.37it/s]Loading weights:  96%|#########5| 298/311 [00:02<00:00, 160.24it/s]Loading weights: 100%|##########| 311/311 [00:02<00:00, 151.81it/s]
-base     gsm8k         nll=1.2846  n=200  (279s)
-base     mbpp          nll=1.2985  n=200  (181s)
-base     arc_easy      acc=0.4900  n=200  (328s)
-code     gsm8k         nll=1.1088  n=200  (297s)
-code     mbpp          nll=1.1680  n=200  (141s)
-code     arc_easy      acc=0.5500  n=200  (244s)
-math     gsm8k         nll=1.1584  n=200  (278s)
-math     mbpp          nll=1.2271  n=200  (142s)
-math     arc_easy      acc=0.5300  n=200  (255s)
-
-== does each donor beat the parent on its own skill? (NLL, lower is better) ==
-code     on mbpp: parent 1.2985 -> donor 1.1680  BETTER
-math     on gsm8k: parent 1.2846 -> donor 1.1584  BETTER
-
-== specificity: NLL gain over parent (positive = improved; * = donor's own skill) ==
-                  gsm8k          mbpp
-code            0.1758        0.1304*
-math            0.1262*       0.0714 
-clean specialists gain most on their own (*) column; similar gains everywhere means overlap or
-a generic prompt-format effect rather than skill.
-
-arc_easy (acc): base=0.490, code=0.550, math=0.530
-
-Note: NLL on reference text is a proxy. Donors tuned for chat/thinking formats may look worse
-here than their task accuracy would show. Treat 'NOT better' as a prompt to check, not proof.
-saved runs\eval_qwen3-code-math_1796223840.json
