@@ -60,3 +60,18 @@ Structural check (headers only, 2026-12-01): all three settings share architectu
 Language task: `fineweb2_swe` scores NLL on held-out text from the FineWeb-2 `swe_Latn` test split (confirmed to exist, as do dan/nob/isl). Each document is cut into a 120-character prompt and a 600-character continuation. The Swedish donor's README says "work in progress, about 15% of Swedish FineWeb-2 seen, no evals reported", so treat it as unproven. 360M-parameter models are weak at math, so the SmolLM2 setting skips GSM8K generation accuracy and scores math by NLL only.
 
 Why several settings: an agent that only beats baselines on one hand-picked pair proves little. Overlapping skills (math and code are both quantitative) and disjoint skills (language) stress different failure modes, such as interference between donors.
+
+## Eval results, n=200 dev items (2026-12-01/02)
+
+NLL gain over parent (positive = better; * = donor's own skill). Qwen3-0.6B parent, both runs share parent and code donor.
+
+| setting | donor | gsm8k | mbpp | arc_easy acc |
+|---|---|---|---|---|
+| (parent) | | | | 0.490 |
+| both | code | 0.176 | 0.130* | 0.550 |
+| qwen3-code-thinking | math (thinking-SFT) | 0.148* | 0.031 | 0.535 |
+| qwen3-code-math | math (Math-Expert) | 0.126* | 0.071 | 0.530 |
+
+Few-shot GSM8K generation accuracy (n=48, SE about 7 points), qwen3-code-thinking only: parent 0.396, code 0.312, thinking-SFT 0.375.
+
+Reading: the code skill separates cleanly (MBPP gain is much larger for the code donor). The math skill does not: the code donor gains more on GSM8K NLL than either math donor, and the thinking-SFT donor shows no accuracy gain over the parent. Most of the GSM8K NLL gain looks like a generic raw-prompt-format effect. ARC-Easy differences are within noise at n=200. Math/code on post-trained Qwen3 is therefore a weak test of complementary skills; the SmolLM2 setting (disjoint language skill) and a toy classifier setting are the cleaner tests.
