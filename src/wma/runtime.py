@@ -137,6 +137,7 @@ class Workspace:
 
     def forward(self, task, n=None):
         """Score the current merge on the task's dev set. Costs one pass."""
+        self._task(task, "dev")  # an unknown task fails here, before anything is charged
         self._charge(1)
         self._log("forward", task=task, n=n, n_merged=len(self._merges))
         self._set_weights(self._key_merged)
@@ -193,6 +194,7 @@ class Workspace:
         components = list(components)
         for c in components:
             self._hooks_for(c)[0].remove()  # validate names before charging
+        self._task(task, "dev")  # unknown task fails before charging
         self._charge(len(components) + 1)
         self._log("ablate", model=model, components=components, task=task, n=n)
         ref = self._ablated_eval(model, None, task, "dev", n)
