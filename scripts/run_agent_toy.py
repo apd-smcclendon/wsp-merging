@@ -30,6 +30,7 @@ def main():
     ap.add_argument("--budget", type=int, default=48, help="forward passes (match the baselines)")
     ap.add_argument("--max-turns", type=int, default=40)
     ap.add_argument("--max-runs", type=int, default=100)
+    ap.add_argument("--rich", action="store_true", help="forward/ablate also return per-class accuracy, confusion, mean logits")
     args = ap.parse_args()
 
     load_env()
@@ -37,9 +38,10 @@ def main():
     skills = [st["skills"][d] for d in st["donors"]]
     root = os.path.join("models", args.setting, f"seed{args.seed}")
     ws = load_toy_workspace(root, args.setting, load_cifar10(), forward_budget=args.budget)
+    ws.rich = args.rich
     llm = OpenAIChat(args.model, args.reasoning_effort)
 
-    out_dir = os.path.join("runs", f"agent_{args.setting}_seed{args.seed}_{int(time.time())}")
+    out_dir = os.path.join("runs", f"agent{'rich' if args.rich else ''}_{args.setting}_seed{args.seed}_{int(time.time())}")
     t0 = time.time()
     res = run_agent(ws, llm, list(st["tasks"]), args.max_turns, args.max_runs, out_dir)
     res["seconds"] = time.time() - t0

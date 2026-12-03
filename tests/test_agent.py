@@ -73,6 +73,20 @@ def test_agent_session_end_to_end(toy, tmp_path):
     assert (tmp_path / "transcript.jsonl").exists() and (tmp_path / "result.json").exists()
 
 
+def test_rich_feedback(toy):
+    root, data = toy
+    ws = load_toy_workspace(root, SETTING, data, forward_budget=10)
+    plain = ws.forward("animals")
+    assert "confusion" not in plain and "per_class_acc" not in plain
+    assert "per_class_acc" not in build_prompt(ws, 100, 10)
+    ws.rich = True
+    r = ws.forward("animals")
+    assert r["acc"] == plain["acc"]  # same score, extra detail only
+    assert set(r["per_class_acc"]) <= {"bird", "cat", "deer", "dog", "frog", "horse"}
+    assert sum(sum(v.values()) for v in r["confusion"].values()) == r["n"]
+    assert len(r["mean_logit"]) == 10 and "per_class_acc" in build_prompt(ws, 100, 10)
+
+
 def test_agent_stops_at_max_turns(toy):
     root, data = toy
     ws = load_toy_workspace(root, SETTING, data, forward_budget=10)

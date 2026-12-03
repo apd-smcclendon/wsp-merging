@@ -148,3 +148,6 @@ Agent minus task arithmetic per seed: -0.002, +0.002, +0.009, +0.002, 0.000 (mea
 The agent noticed the localization in all 5 seeds (block 0 unchanged, sparse, nearly disjoint channel updates, low sign-conflict) and used it, yet gained almost nothing over a tuned task arithmetic. Interpretation: sparse disjoint deltas already sum well, so localization is not the bottleneck; the remaining loss looks like classifier calibration between the two groups. A single joint-trained model (seed 0, all classes, full data) reaches animals 0.720 / vehicles 0.832 (mean 0.776), so true headroom for a merge is about 3 points, not the 6 implied by the oracle ceiling.
 
 Refinement from TIES/SLERP starts (original toy, 5 seeds): agent +0.000 over start, scripted local search +0.001.
+
+## Richer feedback (agent, `--rich`), toy-animals-vehicles, budget 48, 5 seeds
+`forward`/`ablate` also return per-class accuracy, confusion matrix and mean logit per class. Test mean skill accuracy: agent 0.744, 0.746, 0.746, 0.744, 0.749 (mean 0.746); task arithmetic 0.742, 0.741, 0.747, 0.750, 0.748 (mean 0.746); SLERP mean 0.744. Agent minus task arithmetic per seed: +0.002, +0.005, -0.001, -0.006, +0.001. Tie. Richer feedback did not move the agent off the baseline (previous agent mean 0.744). Cost 45k-64k tokens per run.

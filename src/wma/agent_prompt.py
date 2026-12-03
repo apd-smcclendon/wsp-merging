@@ -76,7 +76,7 @@ def build_prompt(ws, max_runs, max_turns, candidates=None, best=None):
         )
         section = CANDIDATES_SECTION.format(table=table, best=best, budget=ws.forward_budget)
         comparison = REFINE_COMPARISON
-    return TOY_PROMPT.format(
+    prompt = TOY_PROMPT.format(
         budget=ws.forward_budget,
         n_params=n_params,
         n_tensors=len(ws.model.state_dict()),
@@ -85,3 +85,12 @@ def build_prompt(ws, max_runs, max_turns, candidates=None, best=None):
         comparison=comparison,
         candidates_section=section,
     )
+    if getattr(ws, "rich", False):
+        prompt = prompt.replace(
+            'returns {"acc", "n", "score"}. Costs 1 pass.',
+            'returns {"acc", "n", "score"} plus "per_class_acc" (accuracy per true class), "confusion" '
+            '(true class -> predicted class counts) and "mean_logit" (average logit of each of the 10 classes '
+            "on this task's images). Costs 1 pass.",
+        )
+        assert "per_class_acc" in prompt
+    return prompt

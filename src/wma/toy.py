@@ -216,9 +216,12 @@ def make_task_loader(setting, data, dev_frac=0.3, seed=1234):
 
 
 @torch.no_grad()
-def toy_accuracy(model, task, n=None, batch_size=500):
+def toy_accuracy(model, task, n=None, batch_size=500, detail=False):
+    """detail=True adds per-class accuracy, a sparse confusion matrix (true -> predicted counts) and
+    the mean logit of each class on this task's images (shows bias between class groups)."""
     x, y = (task.x, task.y) if n is None else (task.x[:n], task.y[:n])
     correct = 0
+    preds, logit_sum = [], 0.0
     for i in range(0, len(x), batch_size):
         logits = model(x[i : i + batch_size])
         if task.restrict is not None:
@@ -227,15 +230,31 @@ def toy_accuracy(model, task, n=None, batch_size=500):
         else:
             pred = logits.argmax(1)
         correct += (pred == y[i : i + batch_size]).sum().item()
-    return {"acc": correct / len(x), "n": len(x)}
+        preds.append(pred)
+        logit_sum = logit_sum + logits.sum(0)
+    out = {"acc": correct / len(x), "n": len(x)}
+    if detail:
+        pred = torch.cat(preds)
+        per_class, confusion = {}, {}
+        for c in sorted(set(y.tolist())):
+            sel = y == c
+            per_class[CLASSES[c]] = round((pred[sel] == c).float().mean().item(), 3)
+            counts = torch.bincount(pred[sel], minlength=len(CLASSES))
+            confusion[CLASSES[c]] = {CLASSES[j]: int(k) for j, k in enumerate(counts) if k > 0}
+        out["per_class_acc"] = per_class
+        out["confusion"] = confusion
+        out["mean_logit"] = {CLASSES[j]: round(float(v) / len(x), 2) for j, v in enumerate(logit_sum)}
+    return out
 
 
 # ---- workspace ----------------------------------------------------------------------------
 class ToyWorkspace(Workspace):
     """Workspace for ToyCNN: accuracy scoring and channel/block ablation."""
 
+    rich = False  # set True to make forward/ablate also return per-class accuracy, confusion and mean logits
+
     def _evaluate(self, task_name, split, n):
-        m = toy_accuracy(self.model, self._task(task_name, split), n)
+        m = toy_accuracy(self.model, self._task(task_name, split), n, detail=self.rich)
         m["score"] = m["acc"]  # higher is better
         return m
 
