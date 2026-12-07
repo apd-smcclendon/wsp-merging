@@ -32,7 +32,20 @@ RULES. You have no tools: no code execution, no forward passes, no internet, and
 OUTPUT FORMAT. Think as long as you need. Then end your reply with the final weights as ONE JSON object in a ```json code block, with exactly the keys "w1", "b1", "w2", "b2", as nested lists of numbers (3 decimals is plenty), with the shapes above. Nothing may be abbreviated or omitted: every number must be written out."""
 
 
+SEQ_PROMPT = PROMPT.replace(
+    "that classifies BOTH digit groups well at once: digits 0-4 and digits 5-9 (ten-way argmax over all ten digits). It is scored on held-out images of both groups; the score is the mean of the two groups' accuracies.",
+    "that classifies ALL THREE digit groups well at once: digits 1-3, digits 4-6 and digits 7-9 (ten-way argmax over all ten outputs). It is scored on held-out images of the three groups; the score is the mean of the three groups' accuracies.",
+)
+
+
 def models_text(variant, models):
+    if variant == "seq":
+        return (
+            'All three models share one architecture and one history: base was trained first, and the other two were fine-tuned from it.\n'
+            f'"base" (trained only on digits 1-3; good on them, knows nothing of the others):\n{tiny.to_text(tiny.quantize(models["base"]))}\n\n'
+            f'"model_A" (fine-tuned from base on digits 4-6 only; good on them, has forgotten the rest):\n{tiny.to_text(tiny.quantize(models["A"]))}\n\n'
+            f'"model_B" (fine-tuned from base on digits 7-9 only; good on them, has forgotten the rest):\n{tiny.to_text(tiny.quantize(models["B"]))}'
+        )
     if variant == "shared":
         return (
             'All three models share one architecture and one starting point.\n'
@@ -55,7 +68,7 @@ def one_trial(args, variant, seed, out_dir, client):
     rec = {"variant": variant, "seed": seed, "ceiling": ceiling,
            "baselines": {k: {"mean": v[0], "groups": v[1]} for k, v in base_res.items()}}
     if not args.dry:
-        prompt = PROMPT.format(models_text=models_text(variant, models))
+        prompt = (SEQ_PROMPT if variant == "seq" else PROMPT).format(models_text=models_text(variant, models))
         rec["prompt_chars"] = len(prompt)
         kw = {"reasoning_effort": args.reasoning_effort} if args.reasoning_effort else {}
         t0 = time.time()
@@ -77,7 +90,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model")
     ap.add_argument("--reasoning-effort", default=None)
-    ap.add_argument("--variant", choices=["shared", "indep"], required=True)
+    ap.add_argument("--variant", choices=["shared", "indep", "seq"], required=True)
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
     ap.add_argument("--parallel", type=int, default=3)
     ap.add_argument("--dry", action="store_true")
@@ -99,7 +112,7 @@ def main():
     json.dump(recs, open(os.path.join(out_dir, "results.json"), "w"), indent=2)
 
     names = sorted({k for r in recs for k in r["baselines"]})
-    print(f"variant={args.variant} seeds={args.seeds}  (test accuracy, mean of the two groups)")
+    print(f"variant={args.variant} seeds={args.seeds}  (test accuracy, mean over the skill groups)")
     print(f"{'seed':>4s} {'ceiling':>8s} " + " ".join(f"{n:>16s}" for n in names) + ("  MODEL" if not args.dry else ""))
     for r in recs:
         row = f"{r['seed']:>4d} {r['ceiling']:8.3f} " + " ".join(f"{r['baselines'][n]['mean']:16.3f}" for n in names)
