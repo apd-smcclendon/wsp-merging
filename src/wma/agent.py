@@ -103,7 +103,8 @@ def run_agent(ws, llm, task_names, max_turns=40, max_runs=100, out_dir=None, log
         transcript[-1]["output"] = out
         log(f"turn {turn}: run {runs}, passes {b['used']}/{b['total']}, merge tensors {len(ws.merged())}")
 
-    test = {t: ws.final_test(t)["acc"] for t in task_names}
+    detail = {t: ws.final_test(t) for t in task_names}
+    test = {t: (m["acc"] if "acc" in m else m["score"]) for t, m in detail.items()}  # toy: accuracy; LM: score
     result = {
         "ended": ended,
         "turns": len(transcript),
@@ -111,6 +112,7 @@ def run_agent(ws, llm, task_names, max_turns=40, max_runs=100, out_dir=None, log
         "budget": ws.budget(),
         "merged_tensors": len(ws.merged()),
         "test": test,
+        "test_detail": detail,
         "usage": usage_total,
     }
     if out_dir:

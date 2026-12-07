@@ -68,6 +68,11 @@ The candidate with the best dev mean, "{best}", is already installed as your mer
 def build_prompt(ws, max_runs, max_turns, candidates=None, best=None):
     """candidates: the view from refine.candidates_view (None = from-scratch mode)."""
     n_params = sum(p.numel() for p in ws.model.parameters())
+    if getattr(ws, "prompt_kind", None) == "slm":
+        from .slm_prompt import SLM_PROMPT
+
+        return SLM_PROMPT.format(budget=ws.forward_budget, max_runs=max_runs, max_turns=max_turns, n_params=n_params,
+                                 n_tensors=len(ws.names()), candidates=ws.candidates_text)
     section, comparison = "", FROM_SCRATCH_COMPARISON
     if candidates:
         table = "\n".join(

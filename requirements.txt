@@ -8,3 +8,5 @@ huggingface_hub
 pytest<9  # pytest 9.2.0 crashes at startup (NodeId bug)
 pillow  # CIFAR-10 image decoding for the toy setting
 openai
+scikit-learn  # digits dataset for the no-tools tiny-MLP setting
+scipy  # Hungarian alignment baseline

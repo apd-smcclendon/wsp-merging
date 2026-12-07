@@ -26,11 +26,12 @@ def _spread(configs, n):
     return [configs[i] for i in idx]
 
 
-def _tensors(ws, donors):
+def _tensors(ws, donors, need_full=False):
+    """Base, deltas and (only if need_full) the full donor tensors; keeping fewer copies matters for 360M LMs."""
     names = ws.names()
     base = {n: ws.load("base", n) for n in names}
-    full = {d: {n: ws.load(d, n) for n in names} for d in donors}
-    delta = {d: {n: full[d][n] - base[n] for n in names} for d in donors}
+    full = {d: {n: ws.load(d, n) for n in names} for d in donors} if need_full else {}
+    delta = {d: {n: ws.load(d, n) - base[n] for n in names} for d in donors}
     return names, base, full, delta
 
 
@@ -111,7 +112,7 @@ def dare_search(ws, donors, tasks, keep=False):
 def slerp_search(ws, donors, tasks, keep=False):
     if len(donors) != 2:
         raise ValueError("slerp needs exactly two donors")
-    names, _, full, _ = _tensors(ws, donors)
+    names, _, full, _ = _tensors(ws, donors, need_full=True)
     configs = [float(t) for t in np.linspace(0.05, 0.95, 19)]
     build = lambda t: {n: ops.slerp(full[donors[0]][n], full[donors[1]][n], t) for n in names}  # noqa: E731
     return _finish(ws, _search(ws, donors, tasks, configs, build), tasks, keep)
