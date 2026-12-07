@@ -151,3 +151,8 @@ Refinement from TIES/SLERP starts (original toy, 5 seeds): agent +0.000 over sta
 
 ## Richer feedback (agent, `--rich`), toy-animals-vehicles, budget 48, 5 seeds
 `forward`/`ablate` also return per-class accuracy, confusion matrix and mean logit per class. Test mean skill accuracy: agent 0.744, 0.746, 0.746, 0.744, 0.749 (mean 0.746); task arithmetic 0.742, 0.741, 0.747, 0.750, 0.748 (mean 0.746); SLERP mean 0.744. Agent minus task arithmetic per seed: +0.002, +0.005, -0.001, -0.006, +0.001. Tie. Richer feedback did not move the agent off the baseline (previous agent mean 0.744). Cost 45k-64k tokens per run.
+
+## No-tools merging, tiny MLPs on digits (`scripts/run_notools.py`, `src/wma/tiny.py`)
+Two 64-32-10 MLPs (2,410 numbers each) sent as text, one API call, no tools; the model returns one weight set as JSON. Groups: digits 0-4 and 5-9, score = mean group test accuracy.
+`indep` variant (donors from independent inits), 15 seeds, gpt-6-astra: model 0.891 (parsed 15/15); aligned average 0.731; plain average 0.633; stack-16-units-each by norm 0.753; ceiling 0.985. Model beat the best of these baselines on every seed. Seeds 0-4 only: TIES 0.602, DARE 0.347 (zero base), stack-by-ablation 0.543. Tokens about 43k prompt + 14k completion per trial.
+Seeds 0-4: in 2 seeds the model kept exactly 16 hidden units from each donor and stacked them; in the other 3, 7-9 exact units from each and 17 modified ones. `shared` variant (same parent) baselines: average 0.934, TA 0.932, TIES 0.925, DARE 0.922, parent 0.914, ceiling 0.983; model not run there. No tuned stacking baseline (dev-driven unit selection of the combined network) yet.

@@ -143,6 +143,45 @@ def align_to(ref, other):
     return {"w1": other["w1"][col], "b1": other["b1"][col], "w2": other["w2"][:, col], "b2": other["b2"]}
 
 
+def stack_units(A, B, idx_a, idx_b):
+    """One 32-unit network made of the chosen hidden units of A and of B (their output weights kept as is)."""
+    return {
+        "w1": torch.cat([A["w1"][idx_a], B["w1"][idx_b]]), "b1": torch.cat([A["b1"][idx_a], B["b1"][idx_b]]),
+        "w2": torch.cat([A["w2"][:, idx_a], B["w2"][:, idx_b]], 1), "b2": (A["b2"] + B["b2"]) / 2,
+    }
+
+
+def unit_importance(p, data, group):
+    """Dev-accuracy drop on the donor's own group when hidden unit j is zeroed (needs the dev split)."""
+    x, y = data["dev"]
+    sel = torch.isin(y, torch.tensor(GROUPS[group]))
+    x, y = x[sel], y[sel]
+    ref = (forward(p, x).argmax(1) == y).float().mean()
+    drops = []
+    for j in range(H):
+        q = {k: v.clone() for k, v in p.items()}
+        q["w2"][:, j] = 0
+        drops.append(float(ref - (forward(q, x).argmax(1) == y).float().mean()))
+    return torch.tensor(drops)
+
+
+def _ties_dare(base, A, B, data):
+    """Tuned TIES and DARE on dev. base: the shared parent, or zeros when donors share no parent
+    (then 'task vectors' are just the weights)."""
+    from . import merge_ops as ops
+
+    dA, dB = {k: A[k] - base[k] for k in A}, {k: B[k] - base[k] for k in A}
+    out = {}
+    best = max(((d, l) for d in (0.2, 0.4, 0.6, 0.8) for l in (0.6, 0.9, 1.2, 1.5, 1.8, 2.1)),
+               key=lambda c: score({k: base[k] + c[1] * ops.ties([dA[k], dB[k]], density=c[0]) for k in A}, data, "dev")[0])
+    out["ties"] = score({k: base[k] + best[1] * ops.ties([dA[k], dB[k]], density=best[0]) for k in A}, data)
+    cfgs = [(pp, sc) for pp in (0.5, 0.8, 0.9) for sc in (0.3, 0.5, 0.7, 0.9, 1.1, 1.3, 1.5)]
+    mk = lambda c: {k: ops.task_arithmetic(base[k], [ops.dare(dA[k], c[0], seed=1), ops.dare(dB[k], c[0], seed=2)], c[1]) for k in A}  # noqa: E731
+    bd = max(cfgs, key=lambda c: score(mk(c), data, "dev")[0])
+    out["dare"] = score(mk(bd), data)
+    return out
+
+
 def baselines(models, data, variant):
     """Test (mean, per-group) of each classical method; coefficient choices use the dev split only."""
     A, B, base = models["A"], models["B"], models["base"]
@@ -155,7 +194,14 @@ def baselines(models, data, variant):
                    key=lambda s: score({k: base[k] + s * ((A[k] - base[k]) + (B[k] - base[k])) for k in A}, data, "dev")[0])
         res["task_arithmetic"] = score({k: base[k] + best * ((A[k] - base[k]) + (B[k] - base[k])) for k in A}, data)
         res["average"] = score(average(A, B), data)
+        res.update(_ties_dare(base, A, B, data))
     else:
         res["average"] = score(average(A, B), data)
         res["aligned_average"] = score(average(A, align_to(A, B)), data)
+        res.update(_ties_dare({k: torch.zeros_like(v) for k, v in A.items()}, A, B, data))
+        half = H // 2
+        norm = lambda p: p["w1"].norm(dim=1) * p["w2"].norm(dim=0)  # noqa: E731
+        res["stack_by_norm"] = score(stack_units(A, B, norm(A).topk(half).indices, norm(B).topk(half).indices), data)
+        res["stack_by_ablation"] = score(stack_units(
+            A, B, unit_importance(A, data, "A").topk(half).indices, unit_importance(B, data, "B").topk(half).indices), data)
     return res, ceiling
