@@ -38,7 +38,7 @@ def analyze_seed(path, seed, dataset, width):
     if out is None:
         return {"seed": seed, "parsed": False, "error": err}
     kept = {"A": [], "B": []}  # (donor unit, returned unit)
-    n_mod = 0
+    n_mod, mod_units = 0, []
     for i in range(H):
         r = out["w1"][i]
         dA, dB = (A["w1"] - r).abs().mean(1), (B["w1"] - r).abs().mean(1)
@@ -47,10 +47,16 @@ def analyze_seed(path, seed, dataset, width):
             kept["A" if dA[a] <= dB[b] else "B"].append((a if dA[a] <= dB[b] else b, i))
         else:
             n_mod += 1
+            mod_units.append(i)
+    # modified units: highest cosine similarity of the returned unit's incoming weights to any of the 2H donor units
+    donor_w1 = torch.cat([A["w1"], B["w1"]])
+    mod_cos = [float(torch.nn.functional.cosine_similarity(donor_w1, out["w1"][i][None], dim=1).max()) for i in mod_units]
     rows = {"A": (A, A_ROWS, B_ROWS), "B": (B, B_ROWS, A_ROWS)}
     copies = [(nm, j, i) for nm in "AB" for j, i in kept[nm]]
     zero_cross = [float(out["w2"][rows[nm][2], i].abs().max()) < 0.01 for nm, j, i in copies]
     rec = {"seed": seed, "parsed": True, "n_exact_A": len(kept["A"]), "n_exact_B": len(kept["B"]), "n_modified": n_mod,
+           "modified_units_max_cosine_to_a_donor_unit_mean": float(np.mean(mod_cos)) if mod_cos else None,
+           "modified_units_max_cosine_to_a_donor_unit_min": float(np.min(mod_cos)) if mod_cos else None,
            "copied_units_with_zero_cross_group_output": float(np.mean(zero_cross)) if zero_cross else None,
            "out_bias_mean_abs": float(out["b2"].abs().mean()),
            "donor_bias_mean_abs": float(torch.cat([A["b2"], B["b2"]]).abs().mean()),
