@@ -37,6 +37,7 @@
       "recon_block_norm_pick": 0.831732302904129,
       "recon_block_norm_pick_b2zero": 0.8296831250190735,
       "norm_overlap": 0.84375,
+      "norm_overlap_chance_expected": 0.5,
       "recon_model_kept_unchanged_out": 0.8778429329395294,
       "recon_model_kept_realloc_out": 0.8918226957321167
     },
@@ -85,6 +86,7 @@
       "recon_block_norm_pick": 0.7836702466011047,
       "recon_block_norm_pick_b2zero": 0.7836702466011047,
       "norm_overlap": 0.6875,
+      "norm_overlap_chance_expected": 0.5,
       "recon_model_kept_unchanged_out": 0.8451056182384491,
       "recon_model_kept_realloc_out": 0.9218714535236359
     },
@@ -118,6 +120,7 @@
       "recon_block_norm_pick": 0.8506152927875519,
       "recon_block_norm_pick_b2zero": 0.8486995995044708,
       "norm_overlap": 0.78125,
+      "norm_overlap_chance_expected": 0.5,
       "recon_model_kept_unchanged_out": 0.8590898513793945,
       "recon_model_kept_realloc_out": 0.8825978934764862
     },
@@ -151,6 +154,7 @@
       "recon_block_norm_pick": 0.7262009084224701,
       "recon_block_norm_pick_b2zero": 0.7262009084224701,
       "norm_overlap": 0.75,
+      "norm_overlap_chance_expected": 0.5,
       "recon_model_kept_unchanged_out": 0.8630152344703674,
       "recon_model_kept_realloc_out": 0.8480038940906525
     },
@@ -169,6 +173,7 @@
       "recon_block_norm_pick": 0.8044461011886597,
       "recon_block_norm_pick_b2zero": 0.8025942444801331,
       "norm_overlap": 0.8125,
+      "norm_overlap_chance_expected": 0.5,
       "recon_model_kept_unchanged_out": 0.8675069212913513,
       "recon_model_kept_realloc_out": 0.8629058599472046
     },
@@ -202,6 +207,7 @@
       "recon_block_norm_pick": 0.754423975944519,
       "recon_block_norm_pick_b2zero": 0.752508282661438,
       "norm_overlap": 0.78125,
+      "norm_overlap_chance_expected": 0.5,
       "recon_model_kept_unchanged_out": 0.844308078289032,
       "recon_model_kept_realloc_out": 0.85963374376297
     },
@@ -220,6 +226,7 @@
       "recon_block_norm_pick": 0.7595907151699066,
       "recon_block_norm_pick_b2zero": 0.759371429681778,
       "norm_overlap": 0.8125,
+      "norm_overlap_chance_expected": 0.5,
       "recon_model_kept_unchanged_out": 0.8684342801570892,
       "recon_model_kept_realloc_out": 0.8827351033687592
     },
@@ -238,6 +245,7 @@
       "recon_block_norm_pick": 0.8062921464443207,
       "recon_block_norm_pick_b2zero": 0.8043390214443207,
       "norm_overlap": 0.875,
+      "norm_overlap_chance_expected": 0.5,
       "recon_model_kept_unchanged_out": 0.8310911655426025,
       "recon_model_kept_realloc_out": 0.8933318257331848
     },
@@ -267,6 +275,7 @@
     "n_exact_B": 12.2,
     "n_modified": 7.0,
     "norm_overlap": 0.79296875,
+    "norm_overlap_chance_expected": 0.5,
     "out_bias_mean_abs": 0.041459999357660614,
     "recon_block_norm_pick": 0.7887842357158661,
     "recon_block_norm_pick_b2zero": 0.7877817650636038,

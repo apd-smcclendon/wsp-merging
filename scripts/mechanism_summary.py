@@ -80,6 +80,8 @@ def analyze_seed(path, seed, dataset, width):
             f = P["w1"].norm(dim=1) * P["w2"][g].norm(dim=0)
             sel[nm] = len(set(f.topk(half).indices.tolist()) & {j for j, _ in kept[nm]}) / half
         rec["norm_overlap"] = float(np.mean(list(sel.values())))
+        # chance level: choosing `half` of H units at random overlaps a fixed set of `half` units by half / H in expectation
+        rec["norm_overlap_chance_expected"] = half / H
 
         def rebuild(realloc):
             w1, b1, w2, c = [], [], torch.zeros(10, H), 0
