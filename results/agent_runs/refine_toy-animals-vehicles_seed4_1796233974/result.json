@@ -1,0 +1,20 @@
+{
+  "ended": "agent_finished",
+  "turns": 9,
+  "runs": 8,
+  "budget": {
+    "used": 48,
+    "remaining": 0,
+    "total": 48
+  },
+  "merged_tensors": 14,
+  "test": {
+    "animals": 0.6933333333333334,
+    "vehicles": 0.8039285714285714,
+    "dogcat": 0.7707142857142857
+  },
+  "usage": {
+    "prompt": 47749,
+    "completion": 3646
+  }
+}

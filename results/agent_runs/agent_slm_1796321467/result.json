@@ -1,0 +1,67 @@
+{
+  "ended": "agent_finished",
+  "turns": 11,
+  "runs": 10,
+  "budget": {
+    "used": 30,
+    "remaining": 0,
+    "total": 30
+  },
+  "merged_tensors": 291,
+  "test": {
+    "fineweb2_swe": 0.47455551244051697,
+    "gsm8k": 0.7862576247883526,
+    "mbpp": 0.9056676217199248,
+    "arc_easy": 0.58
+  },
+  "test_detail": {
+    "fineweb2_swe": {
+      "nll": 2.687706041236925,
+      "ppl": 14.69792079460576,
+      "tokens": 23088,
+      "n": 100,
+      "score": 0.47455551244051697,
+      "raw_score": -2.687706041236925
+    },
+    "gsm8k": {
+      "nll": 1.0193760783322567,
+      "ppl": 2.7714650473221463,
+      "tokens": 8916,
+      "n": 100,
+      "score": 0.7862576247883526,
+      "raw_score": -1.0193760783322567
+    },
+    "mbpp": {
+      "nll": 1.152333164187437,
+      "ppl": 3.165570095029422,
+      "tokens": 6898,
+      "n": 100,
+      "score": 0.9056676217199248,
+      "raw_score": -1.152333164187437
+    },
+    "arc_easy": {
+      "acc": 0.58,
+      "n": 100,
+      "score": 0.58
+    }
+  },
+  "usage": {
+    "prompt": 55768,
+    "completion": 3220
+  },
+  "J_test": 0.7221602529829315,
+  "seconds": 1692.5676703453064,
+  "args": {
+    "mode": "agent",
+    "budget": 30,
+    "methods": [
+      "ta",
+      "ties",
+      "dare"
+    ],
+    "model": "gpt-6-astra",
+    "reasoning_effort": null,
+    "max_turns": 40,
+    "max_runs": 100
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "ended": "agent_finished",
+  "turns": 9,
+  "runs": 8,
+  "budget": {
+    "used": 40,
+    "remaining": 0,
+    "total": 40
+  },
+  "merged_tensors": 199,
+  "test": {
+    "cola": 0.9530938438308634,
+    "rte": 0.9024390243902438
+  },
+  "test_detail": {
+    "cola": {
+      "metric": 0.6021058573891616,
+      "n": 400,
+      "score": 0.9530938438308634,
+      "acc": 0.9530938438308634
+    },
+    "rte": {
+      "metric": 0.6271186440677966,
+      "n": 177,
+      "score": 0.9024390243902438,
+      "acc": 0.9024390243902438
+    }
+  },
+  "usage": {
+    "prompt": 53832,
+    "completion": 3321
+  },
+  "test_mean": 0.9277664341105536,
+  "seconds": 447.64567971229553,
+  "args": {
+    "mode": "agent",
+    "tasks": [
+      "cola",
+      "rte"
+    ],
+    "budget": 40,
+    "methods": [
+      "average",
+      "ta",
+      "ties",
+      "dare"
+    ],
+    "model": "gpt-6-astra",
+    "reasoning_effort": null,
+    "max_turns": 40,
+    "max_runs": 100
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "width": 16,
+  "dataset": "digits",
+  "tag": "w16",
+  "recovered_after_crash": true
+}

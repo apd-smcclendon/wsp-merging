@@ -1,0 +1,24 @@
+{
+  "model": "gpt-6-astra",
+  "reasoning_effort": null,
+  "variant": "indep",
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "parallel": 3,
+  "dry": false,
+  "dataset": "digits",
+  "width": 32,
+  "hide_classes": true,
+  "clean_numbers": true,
+  "tag": "hide_classes"
+}

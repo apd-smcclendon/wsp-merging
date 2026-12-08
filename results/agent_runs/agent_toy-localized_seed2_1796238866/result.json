@@ -1,0 +1,30 @@
+{
+  "ended": "agent_finished",
+  "turns": 10,
+  "runs": 9,
+  "budget": {
+    "used": 47,
+    "remaining": 1,
+    "total": 48
+  },
+  "merged_tensors": 10,
+  "test": {
+    "animals": 0.6957142857142857,
+    "vehicles": 0.8060714285714285,
+    "dogcat": 0.7935714285714286
+  },
+  "usage": {
+    "prompt": 72485,
+    "completion": 3938
+  },
+  "seconds": 131.40610718727112,
+  "args": {
+    "model": "gpt-6-astra",
+    "reasoning_effort": null,
+    "setting": "toy-localized",
+    "seed": 2,
+    "budget": 48,
+    "max_turns": 20,
+    "max_runs": 100
+  }
+}
