@@ -28,16 +28,50 @@ SHAPES = {"w1": (H, 64), "b1": (H,), "w2": (10, H), "b2": (10,)}
 DECIMALS = 3
 
 
+def set_width(h):
+    """Hidden width of the MLP (default 32). Mutates the module state, so call it once per process before building."""
+    global H
+    H = h
+    SHAPES.clear()
+    SHAPES.update({"w1": (h, 64), "b1": (h,), "w2": (10, h), "b2": (10,)})
+
+
+def n_params():
+    return 64 * H + H + 10 * H + 10
+
+
 def use_variant(variant):
     """Select the skill groups the scoring functions use (one variant per process)."""
     GROUPS.clear()
     GROUPS.update(VARIANT_GROUPS[variant])
 
 
-def load_data(seed=0):
-    d = load_digits()
-    x = torch.tensor(d.data / 16.0, dtype=torch.float32)
-    y = torch.tensor(d.target)
+def _load_fashion8(cache="data/fashion8.npz"):
+    """Fashion-MNIST test split (10,000 images) average-pooled from 28x28 to 8x8, scaled to [0, 1]."""
+    import os
+
+    if os.path.exists(cache):
+        z = np.load(cache)
+        return z["x"], z["y"]
+    from datasets import load_dataset
+
+    ds = load_dataset("zalando-datasets/fashion_mnist", split="test")
+    img = torch.tensor(np.stack([np.asarray(im) for im in ds["image"]]), dtype=torch.float32) / 255.0
+    x = F.adaptive_avg_pool2d(img[:, None], 8).flatten(1).numpy()
+    y = np.asarray(ds["label"], dtype=np.int64)
+    os.makedirs(os.path.dirname(cache), exist_ok=True)
+    np.savez_compressed(cache, x=x, y=y)
+    return x, y
+
+
+def load_data(seed=0, dataset="digits"):
+    if dataset == "fashion":
+        fx, fy = _load_fashion8()
+        x, y = torch.tensor(fx, dtype=torch.float32), torch.tensor(fy)
+    else:
+        d = load_digits()
+        x = torch.tensor(d.data / 16.0, dtype=torch.float32)
+        y = torch.tensor(d.target)
     order = np.random.RandomState(1000 + seed).permutation(len(y))
     n_tr, n_dev = 1000, 300
     idx = {"train": order[:n_tr], "dev": order[n_tr : n_tr + n_dev], "test": order[n_tr + n_dev :]}
@@ -116,8 +150,12 @@ def quantize(p):
     return {k: torch.round(v * 10**DECIMALS) / 10**DECIMALS for k, v in p.items()}
 
 
+CLEAN = False  # True: write numbers as clean 3-decimal values (0.103) instead of float32 artifacts (0.10300000011920929)
+
+
 def to_text(p):
-    return json.dumps({k: np.round(v.numpy(), DECIMALS).tolist() for k, v in p.items()}, separators=(",", ":"))
+    conv = (lambda v: v.numpy().astype(np.float64)) if CLEAN else (lambda v: v.numpy())
+    return json.dumps({k: np.round(conv(v), DECIMALS).tolist() for k, v in p.items()}, separators=(",", ":"))
 
 
 def parse(reply):

@@ -60,15 +60,51 @@ def models_text(variant, models):
     )
 
 
+DATASET_DESC = {
+    "digits": ("8x8 handwritten-digit images (64 pixel values scaled to [0, 1], digits 0-9)", "digit", "digits"),
+    "fashion": ("8x8 grayscale thumbnails of clothing items (64 pixel values scaled to [0, 1], 10 categories numbered 0-9)",
+                "category", "categories"),
+}
+
+
+def make_prompt(args, variant, models):
+    """The original prompt for the default configuration (digits, width 32, classes disclosed); otherwise the same
+    text with the dataset, width and (optionally) the class disclosure changed."""
+    default = args.dataset == "digits" and args.width == 32 and not args.hide_classes
+    if variant != "indep" or default:
+        return (SEQ_PROMPT if variant == "seq" else PROMPT).format(models_text=models_text(variant, models))
+    desc, noun, nouns = DATASET_DESC[args.dataset]
+    h = args.width
+    prompt = PROMPT.replace("8x8 handwritten-digit images (64 pixel values scaled to [0, 1], digits 0-9)", desc)
+    prompt = prompt.replace("w1 of shape [32, 64], b1 [32], w2 [10, 32], b2 [10] (2,410 numbers)",
+                            f"w1 of shape [{h}, 64], b1 [{h}], w2 [10, {h}], b2 [10] ({tiny.n_params():,} numbers)")
+    prompt = prompt.replace("Predicted digit", f"Predicted {noun}")
+    if args.hide_classes:
+        prompt = prompt.replace(
+            "classifies BOTH digit groups well at once: digits 0-4 and digits 5-9 (ten-way argmax over all ten digits). It is scored on held-out images of both groups; the score is the mean of the two groups' accuracies.",
+            f"classifies ALL ten {nouns} well (ten-way argmax over the ten outputs). It is scored on held-out images of all ten {nouns}; the score is the mean accuracy over the {nouns}.")
+        text = ("Two models with the same architecture but trained independently from different random initializations (they share no starting point). "
+                "Each was trained on a different part of the data, so each is good at some of the ten classes and poor at the others.\n"
+                f'"model_A":\n{tiny.to_text(tiny.quantize(models["A"]))}\n\n'
+                f'"model_B":\n{tiny.to_text(tiny.quantize(models["B"]))}')
+    else:
+        a, b = f"{nouns} 0-4", f"{nouns} 5-9"
+        prompt = prompt.replace("digits 0-4 and digits 5-9", f"{a} and {b}")
+        text = ("Two models with the same architecture but trained independently from different random initializations (they share no starting point).\n"
+                f'"model_A" (trained on {a} only; it does not handle 5-9):\n{tiny.to_text(tiny.quantize(models["A"]))}\n\n'
+                f'"model_B" (trained on {b} only; it does not handle 0-4):\n{tiny.to_text(tiny.quantize(models["B"]))}')
+    return prompt.format(models_text=text)
+
+
 def one_trial(args, variant, seed, out_dir, client):
-    data = tiny.load_data(seed)
+    data = tiny.load_data(seed, args.dataset)
     models = tiny.build(variant, seed, data)
     qmodels = {k: (tiny.quantize(v) if v is not None else None) for k, v in models.items()}
     base_res, ceiling = tiny.baselines(qmodels, data, variant)
     rec = {"variant": variant, "seed": seed, "ceiling": ceiling,
            "baselines": {k: {"mean": v[0], "groups": v[1]} for k, v in base_res.items()}}
     if not args.dry:
-        prompt = (SEQ_PROMPT if variant == "seq" else PROMPT).format(models_text=models_text(variant, models))
+        prompt = make_prompt(args, variant, models)
         rec["prompt_chars"] = len(prompt)
         kw = {"reasoning_effort": args.reasoning_effort} if args.reasoning_effort else {}
         t0 = time.time()
@@ -94,7 +130,14 @@ def main():
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
     ap.add_argument("--parallel", type=int, default=3)
     ap.add_argument("--dry", action="store_true")
+    ap.add_argument("--dataset", choices=["digits", "fashion"], default="digits")
+    ap.add_argument("--width", type=int, default=32, help="hidden units of the MLP")
+    ap.add_argument("--hide-classes", action="store_true", help="do not tell the model which classes each donor handles")
+    ap.add_argument("--clean-numbers", action="store_true", help="write weights as clean 3-decimal numbers (about 3x fewer tokens)")
+    ap.add_argument("--tag", default=None, help="results go to runs/ablate_<tag>_<time> (default: notools_<variant>_<time>)")
     args = ap.parse_args()
+    tiny.set_width(args.width)
+    tiny.CLEAN = args.clean_numbers
     if not args.dry and not args.model:
         ap.error("--model is required unless --dry")
     client = None
@@ -105,11 +148,12 @@ def main():
         from openai import OpenAI
 
         client = OpenAI()
-    out_dir = os.path.join("runs", f"notools_{args.variant}_{int(time.time())}")
+    out_dir = os.path.join("runs", f"ablate_{args.tag}_{int(time.time())}" if args.tag else f"notools_{args.variant}_{int(time.time())}")
     os.makedirs(out_dir, exist_ok=True)
     with ThreadPoolExecutor(args.parallel) as ex:
         recs = list(ex.map(lambda s: one_trial(args, args.variant, s, out_dir, client), args.seeds))
     json.dump(recs, open(os.path.join(out_dir, "results.json"), "w"), indent=2)
+    json.dump(vars(args), open(os.path.join(out_dir, "args.json"), "w"), indent=2)
 
     names = sorted({k for r in recs for k in r["baselines"]})
     print(f"variant={args.variant} seeds={args.seeds}  (test accuracy, mean over the skill groups)")
