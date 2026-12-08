@@ -134,8 +134,13 @@ def main():
     ap.add_argument("--width", type=int, default=32, help="hidden units of the MLP")
     ap.add_argument("--hide-classes", action="store_true", help="do not tell the model which classes each donor handles")
     ap.add_argument("--clean-numbers", action="store_true", help="write weights as clean 3-decimal numbers (about 3x fewer tokens)")
+    ap.add_argument("--no-seed-cap", action="store_true", help="disable the cost cap on the width ablations (16: 5 seeds, 64: 3 seeds)")
     ap.add_argument("--tag", default=None, help="results go to runs/ablate_<tag>_<time> (default: notools_<variant>_<time>)")
     args = ap.parse_args()
+    caps = {16: 5, 64: 3}  # width ablations are capped to keep the API cost down
+    if args.width in caps and not args.no_seed_cap and len(args.seeds) > caps[args.width]:
+        args.seeds = args.seeds[: caps[args.width]]
+        print(f"width {args.width}: seeds capped to {args.seeds} to limit cost", flush=True)
     tiny.set_width(args.width)
     tiny.CLEAN = args.clean_numbers
     if not args.dry and not args.model:
