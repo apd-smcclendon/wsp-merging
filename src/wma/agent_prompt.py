@@ -68,6 +68,10 @@ The candidate with the best dev mean, "{best}", is already installed as your mer
 def build_prompt(ws, max_runs, max_turns, candidates=None, best=None):
     """candidates: the view from refine.candidates_view (None = from-scratch mode)."""
     n_params = sum(p.numel() for p in ws.model.parameters())
+    if getattr(ws, "prompt_kind", None) == "bert":
+        from .bert_prompt import build_bert_prompt
+
+        return build_bert_prompt(ws, max_runs, max_turns)
     if getattr(ws, "prompt_kind", None) == "slm":
         from .slm_prompt import SLM_PROMPT
 
