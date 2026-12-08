@@ -124,6 +124,29 @@ def seq():
     return out
 
 
+# ---- same parent, two groups (baselines only; the model was not run here) --------------------------------------------
+def shared_two_group(seeds=(0, 1, 2, 3, 4)):
+    import sys
+
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+    from wma import tiny
+
+    per, ceil = {}, {}
+    for sd in seeds:
+        data = tiny.load_data(sd)
+        m = tiny.build("shared", sd, data)
+        q = {k: (tiny.quantize(v) if v is not None else None) for k, v in m.items()}
+        b, c = tiny.baselines(q, data, "shared")
+        per[str(sd)] = {k: v[0] for k, v in b.items()}
+        ceil[str(sd)] = c
+    names = sorted({k for v in per.values() for k in v})
+    return {"seeds": list(seeds), "per_seed": per, "ceiling": ceil,
+            "means": {**{k: float(np.mean([per[s][k] for s in per])) for k in names}, "ceiling": float(np.mean(list(ceil.values())))},
+            "description": "Parent trained on a little data of all ten digits; donors fine-tuned on digits 0-4 and 5-9 (same parent). "
+                           "Baselines only: the no-tools model was NOT run on this variant. Baselines tuned on the dev split; 5 seeds.",
+            "model_run": False}
+
+
 # ---- tool-using agent on the toy CNN ----------------------------------------------------------------------------------
 def toy():
     out = {}
@@ -203,6 +226,7 @@ def main():
     OUT["no_tools_independent_init"] = indep_main()
     OUT["no_tools_ablations"] = ablations()
     OUT["no_tools_same_parent"] = seq()
+    OUT["same_parent_two_group_baselines_only"] = shared_two_group()
     OUT["mechanism"] = mech
     OUT["tool_agent_toy_cnn"] = toy()
     OUT["tool_agent_llm_and_bert"] = llm_and_bert()

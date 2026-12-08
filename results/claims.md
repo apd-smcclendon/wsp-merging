@@ -6,8 +6,9 @@ Every claim a paper may make, with its status and caveats. **All numbers must co
 (direction visible, evidence thin), UNTESTED. A paper must not state anything stronger than the status here.
 
 Model: `gpt-6-astra` (closed, not deterministic, no sampling parameters set, no reasoning-effort setting). One model only.
+Seed sets and formats differ between rows: the A1 numbers are 15 seeds in the raw-float32 prompt format; ablations are 10 seeds (width 16: 3 seeds) in the clean 3-decimal format. Label each table.
 Statistics: seeds are the unit of replication (each seed = a fresh pair of trained donors). Bootstrap CIs are 95%
-percentile intervals over seeds (20,000 resamples); Wilcoxon signed-rank two-sided. No multiple-comparison correction.
+percentile intervals over seeds (20,000 resamples); Wilcoxon signed-rank two-sided. No multiple-comparison correction (the JSON holds 37 paired comparisons).
 
 ## A. No tools, independent initializations (headline)
 
@@ -17,11 +18,11 @@ Score: mean accuracy over the two groups, 10-way argmax, held-out test images.
 
 | ID | Claim | Status | Evidence (JSON path) | Caveats |
 |---|---|---|---|---|
-| A1 | The model's merged network beats ZipIt, Git Re-Basin (weight and activation matching) and plain averaging. 15 seeds: model 0.892, ZipIt 0.844, Re-Basin weight 0.731, Re-Basin activation 0.652, plain average 0.632, ceiling 0.985. Model minus ZipIt +0.047 [+0.025, +0.071], 12 wins / 3 losses, p = 0.003. | SUPPORTED within this setting | `no_tools_independent_init` | ZipIt is **our own one-hidden-layer reimplementation** (greedy correlation pairing over the 64 pooled units, within-model pairs allowed, output heads combined as the mean of the two donors' logits); the paper's version may score higher. Re-Basin: our implementation (weight matching = one linear assignment; activation matching = correlation on unlabeled train inputs). Baselines used the training inputs (activation methods) or the dev split (none of the final baselines tune on dev). Raw float32 number format in the prompt for these 15 seeds. |
-| A2 | The result does not depend on the number format of the prompt. Clean 3-decimal format vs raw:  0.896 vs 0.898 on seeds 0-9 (the 0.898 is the mean of `no_tools_independent_init.model` over seeds 0-9). | SUPPORTED (weak: 10 seeds, one format comparison) | `no_tools_ablations.control_clean` | Not a paired test across the two formats beyond matching seeds. |
-| A3 | The result does not depend on telling the model which classes each donor handles. Hidden: 0.890 vs disclosed 0.896; paired difference -0.006 [-0.025, +0.009]; hidden still beats ZipIt by +0.042 [+0.014, +0.073] (6 wins / 4 losses). | SUPPORTED | `no_tools_ablations.hide_classes` | The hidden prompt still says each donor was "trained on a different part of the data, so good at some classes and poor at others". 10 seeds. |
+| A1 | The model's merged network beats **our reimplementations** of ZipIt, Git Re-Basin (weight and activation matching) and plain averaging, on small one-hidden-layer MLPs. 15 seeds: model 0.892, ZipIt 0.844, Re-Basin weight 0.731, Re-Basin activation 0.652, plain average 0.632, ceiling 0.985. Model minus ZipIt +0.047 [+0.025, +0.071], 12 wins / 3 losses, p = 0.003. | SUPPORTED within this setting | `no_tools_independent_init` | ZipIt is **our own one-hidden-layer reimplementation** (greedy correlation pairing over the 64 pooled units, within-model pairs allowed, output heads combined as the mean of the two donors' logits); the paper's version may score higher. Re-Basin: our implementation (weight matching = one linear assignment; activation matching = correlation on unlabeled train inputs). Baselines used the training inputs (activation methods) or the dev split (none of the final baselines tune on dev). Raw float32 number format in the prompt for these 15 seeds. |
+| A2 | (robustness check) The result does not depend on the number format of the prompt. Clean 3-decimal format vs raw:  0.896 vs 0.898 on seeds 0-9 (the 0.898 is the mean of `no_tools_independent_init.model` over seeds 0-9). | SUPPORTED (weak: 10 seeds, one format comparison) | `no_tools_ablations.control_clean` | Not a paired test across the two formats beyond matching seeds. |
+| A3 | (robustness check) The result does not depend on telling the model which classes each donor handles. Hidden: 0.890 vs disclosed 0.896; paired difference -0.006 [-0.025, +0.009]; hidden still beats ZipIt by +0.042 [+0.014, +0.073] (6 wins / 4 losses). | SUPPORTED | `no_tools_ablations.hide_classes` | The hidden prompt still says each donor was "trained on a different part of the data, so good at some classes and poor at others". 10 seeds. |
 | A4 | The advantage replicates on a second dataset: Fashion-MNIST downscaled to 8x8, categories 0-4 / 5-9. Model 0.543, ZipIt 0.446, ceiling 0.850; +0.098 [+0.034, +0.171], 8 wins / 2 losses. | SUPPORTED (one extra dataset) | `no_tools_ablations.fashion` | Absolute accuracy is low (ceiling 0.850). Same architecture and construction as the digits setting. |
-| A5 | Smaller networks: at hidden width 16 the model also beats ZipIt (0.879 vs 0.765). | SUGGESTIVE | `no_tools_ablations.w16` | **3 seeds only** (credits ran out; recovered from saved replies; no token counts). |
+| A5 | (robustness check) Smaller networks: at hidden width 16 the model also beats ZipIt (0.879 vs 0.765). | SUGGESTIVE | `no_tools_ablations.w16` | **3 seeds only** (credits ran out; recovered from saved replies; no token counts). |
 | A6 | Larger networks: behavior at hidden width 64 and above. | UNTESTED | `no_tools_ablations` (the w64 run did not start) | Nothing is known about scaling. Outside work reports degradation of LLM weight reading at a few thousand weights; not verified by us. |
 | A7 | Cost: about 20k prompt + 15k completion tokens per trial with the clean format (about 44k + 15k with the raw format). | SUPPORTED | `no_tools_*.tokens_per_trial` | Dollar cost not measured. |
 
@@ -33,7 +34,7 @@ Score: mean accuracy over the two groups, 10-way argmax, held-out test images.
 | B2 | Every copied unit is rewired to write only to its own donor's classes (other group's output weights exactly 0.00 in 100% of copied units); the output biases are shrunk (mean abs 0.041 vs 0.084 in the donors). | SUPPORTED (descriptive) | `mechanism.raw_indep` | |
 | B3 | Without class information the same structure still appears in 80% of copied units, with fewer exact copies (16.8 of 32) and more modified units (15.2). | SUPPORTED (descriptive) | `mechanism.hide_classes` | Fewer clean seeds (none keep exactly 16 + 16). |
 | B4 | Which units it keeps: overlap with the top-16 by ||w1|| x ||w2 (own rows)|| is 0.79 (random 0.48) on the 8 clean seeds. | SUPPORTED (descriptive) | `mechanism.raw_indep.mean.norm_overlap` | A heuristic correlate, not a proven rule. |
-| B5 | How much of the score the structure explains (scripted reconstructions, same seeds): block-diagonal head + norm-based unit pick 0.789; with the model's own kept units, output weights unchanged 0.857, dropped units' output weights transferred to their most similar kept unit 0.880; model 0.883 (8 clean seeds). The model's choice of which units to keep is worth about +0.07 over the norm rule, and reallocation about +0.02-0.03. | SUPPORTED as decomposition; the model's exact selection rule and the remaining gap are NOT explained | `mechanism.raw_indep.mean` | The scripted reconstructions are our construction, not a competing method. |
+| B5 | How much of the score the structure explains (scripted reconstructions; the model-kept-units rows use only the 8 "clean" seeds, so the model's 0.883 there differs from A1's 0.892 on all 15 seeds): block-diagonal head + norm-based unit pick 0.789; with the model's own kept units, output weights unchanged 0.857, dropped units' output weights transferred to their most similar kept unit 0.880; model 0.883 (8 clean seeds). The model's choice of which units to keep is worth about +0.07 over the norm rule, and reallocation about +0.02-0.03. | SUPPORTED as decomposition; the model's exact selection rule and the remaining gap are NOT explained | `mechanism.raw_indep.mean` | The scripted reconstructions are our construction, not a competing method. |
 | B6 | Why this works (a mechanistic explanation of the model's reasoning). | UNTESTED | | We saw only final outputs; reasoning summaries were not collected. Do not claim to know how the model decided. |
 
 ## C. No tools, same parent
@@ -41,7 +42,7 @@ Score: mean accuracy over the two groups, 10-way argmax, held-out test images.
 | ID | Claim | Status | Evidence | Caveats |
 |---|---|---|---|---|
 | C1 | Parent trained on digits 1-3, donors fine-tuned on 4-6 and 7-9 (10 seeds): model 0.497; task arithmetic 0.474; TIES 0.440; DARE 0.398; plain average 0.327; ceiling 0.973. Model minus task arithmetic +0.022 [-0.034, +0.088], 5 wins / 5 losses (a tie); minus TIES +0.056 [+0.011, +0.106], p = 0.064; minus DARE +0.099 [+0.056, +0.143], p = 0.004. | NEUTRAL vs task arithmetic; SUGGESTIVE vs TIES; SUPPORTED vs DARE | `no_tools_same_parent` | Baselines tune on the dev split; the model sees no data. The model closes only about 26% of the gap from base to ceiling. TA/TIES/DARE tuned with a small grid. |
-| C2 | The two-group same-parent variant (parent on all digits, donors on 0-4 and 5-9) leaves little headroom (all methods 0.92-0.93, ceiling 0.983). | SUPPORTED (baselines only) | `docs/candidates.md` | The model was **not run** on this variant. |
+| C2 | The two-group same-parent variant (parent on all digits, donors on 0-4 and 5-9) leaves little headroom: 5 seeds, average 0.934, task arithmetic 0.932, TIES 0.925, DARE 0.922, parent 0.914, ceiling 0.983. | SUPPORTED (baselines only) | `same_parent_two_group_baselines_only` | The model was **not run** on this variant. Baselines tuned on the dev split. |
 
 ## D. Tool-using agent (Python kernel, forward-pass budget), shared parent
 
@@ -66,7 +67,10 @@ All results: the agent ties tuned coefficient search. Prompt adapted from the we
 7. Search for prior work was shallow (see below); adjacent work includes the weight-space programming blog and its replications, a WEBench paper, and non-LLM automatic merging methods (evolutionary merging, layer-adaptive coefficients).
 8. Number formats: the 15-seed headline used raw float32 text; ablations used clean 3-decimal text.
 
-## F. Related work notes (unverified beyond abstracts)
+## F. Related work notes (verified against arXiv abstract pages on 2026-12-08; abstracts only, full texts not read; bib in `paper/refs.bib`)
+
+Baselines and background to cite: ZipIt (arXiv 2305.03053), Git Re-Basin (2209.04836), task arithmetic (2212.04089), model soups (2203.05482), TIES (2306.01708), DARE (2311.03099), Fisher merging (2111.09832), RegMean (2212.09849), evolutionary merging (2403.13187), permutation invariance (2110.06296). Note: an ID first remembered for ZipIt (2306.01732) was a different paper; the verified ID is 2305.03053.
+
 
 - Takehi, Teoh, Zhang, Khattab: weight-space programming blog (Nov 2026); experiments read/edit/write single networks; no merging of two models.
 - Replications / extensions found: MatinKhajavi, statsleelab, csinva (iWSP), brunicardoso (genomics CNN repair); none merges models.
